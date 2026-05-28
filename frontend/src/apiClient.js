@@ -49,8 +49,8 @@ export const api = {
   delete: (path) => request('DELETE', path),
 }
 
-export async function login(username, password) {
-  const data = await api.post('/auth/token/', { username, password })
+export async function login(pin) {
+  const data = await api.post('/auth/login/', { pin })
   setAccessToken(data.access)
   return data
 }

@@ -1,12 +1,14 @@
 from django.utils import timezone
-from rest_framework import viewsets, status
+from django.contrib.auth.models import User
+from rest_framework import viewsets, status, views
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 import csv
 from django.http import HttpResponse
+from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import Zone, Table, Category, MenuItem, Reservation, Order, RestaurantMeta
+from .models import Zone, Table, Category, MenuItem, Reservation, Order, RestaurantMeta, UserProfile
 from .serializers import (
     ZoneSerializer,
     TableSerializer,
@@ -17,6 +19,45 @@ from .serializers import (
     RestaurantMetaSerializer,
 )
 from .permissions import IsManagerOrAbove, IsAdmin, IsWaiterOrAbove
+
+PIN_CREDENTIALS = {
+    "1234": ("admin", 4),
+    "5678": ("manager", 3),
+    "0000": ("waiter", 2),
+    "9999": ("kitchen", 1),
+}
+
+
+class PINLoginView(views.APIView):
+    permission_classes = [AllowAny]
+    
+    def post(self, request):
+        pin = request.data.get("pin", "").strip()
+        if pin not in PIN_CREDENTIALS:
+            return Response(
+                {"detail": "Invalid PIN"},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        
+        username, role = PIN_CREDENTIALS[pin]
+        try:
+            user = User.objects.get(username=username)
+        except User.DoesNotExist:
+            return Response(
+                {"detail": "User not found"},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+            "user": {
+                "id": user.id,
+                "username": user.username,
+                "role": role,
+            }
+        })
 
 
 class RestaurantMetaViewSet(viewsets.ModelViewSet):
