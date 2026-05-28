@@ -30,8 +30,8 @@ export function AuthScreen() {
     if (next.length === 4) {
       setTimeout(async () => {
         try {
-          await login(selected, next)
-          dispatch({ type: 'SET_AUTH', payload: { role: selected } })
+          const data = await login(next)
+          dispatch({ type: 'SET_AUTH', payload: { role: data.user.role, userId: data.user.id } })
         } catch {
           setError(true)
           setPin('')
