@@ -1,0 +1,215 @@
+from django.utils import timezone
+from rest_framework import viewsets, status
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+import csv
+from django.http import HttpResponse
+
+from .models import Zone, Table, Category, MenuItem, Reservation, Order, RestaurantMeta
+from .serializers import (
+    ZoneSerializer,
+    TableSerializer,
+    CategorySerializer,
+    MenuItemSerializer,
+    ReservationSerializer,
+    OrderSerializer,
+    RestaurantMetaSerializer,
+)
+from .permissions import IsManagerOrAbove, IsAdmin, IsWaiterOrAbove
+
+
+class RestaurantMetaViewSet(viewsets.ModelViewSet):
+    queryset = RestaurantMeta.objects.all()
+    serializer_class = RestaurantMetaSerializer
+
+    def get_permissions(self):
+        if self.action in ["update", "partial_update"]:
+            return [IsAdmin()]
+        return [IsAuthenticated()]
+
+
+class ZoneViewSet(viewsets.ModelViewSet):
+    queryset = Zone.objects.all()
+    serializer_class = ZoneSerializer
+
+    def get_permissions(self):
+        if self.action in ["create", "update", "partial_update", "destroy"]:
+            return [IsManagerOrAbove()]
+        return [IsAuthenticated()]
+
+
+class TableViewSet(viewsets.ModelViewSet):
+    queryset = Table.objects.select_related("zone").all()
+    serializer_class = TableSerializer
+
+    def get_permissions(self):
+        if self.action == "destroy":
+            return [IsAdmin()]
+        if self.action in ["create", "update", "partial_update"]:
+            return [IsManagerOrAbove()]
+        return [IsAuthenticated()]
+
+    @action(detail=True, methods=["post"], permission_classes=[IsManagerOrAbove])
+    def clear(self, request, pk=None):
+        table = self.get_object()
+        Order.objects.filter(table=table, status__in=["open", "sent", "preparing", "ready"]).update(
+            status="served", served_at=timezone.now()
+        )
+        Reservation.objects.filter(tables=table, status="seated").update(status="completed")
+        table.status = "available"
+        table.save()
+        return Response({"status": "cleared"})
+
+
+class CategoryViewSet(viewsets.ModelViewSet):
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+
+    def get_permissions(self):
+        if self.action in ["create", "update", "partial_update", "destroy"]:
+            return [IsManagerOrAbove()]
+        return [IsAuthenticated()]
+
+
+class MenuItemViewSet(viewsets.ModelViewSet):
+    queryset = MenuItem.objects.select_related("category").all()
+    serializer_class = MenuItemSerializer
+
+    def get_permissions(self):
+        if self.action in ["create", "update", "partial_update"]:
+            return [IsManagerOrAbove()]
+        if self.action == "destroy":
+            return [IsAdmin()]
+        return [IsAuthenticated()]
+
+
+class ReservationViewSet(viewsets.ModelViewSet):
+    queryset = Reservation.objects.prefetch_related("tables").all()
+    serializer_class = ReservationSerializer
+
+    def get_permissions(self):
+        if self.action in ["destroy", "cancel"]:
+            return [IsManagerOrAbove()]
+        if self.action in ["create", "update", "partial_update", "seat", "no_show"]:
+            return [IsWaiterOrAbove()]
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        date = self.request.query_params.get("date")
+        status_filter = self.request.query_params.get("status")
+        table_id = self.request.query_params.get("table")
+        if date:
+            qs = qs.filter(date=date)
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        if table_id:
+            qs = qs.filter(tables__id=table_id)
+        return qs
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=["post"])
+    def seat(self, request, pk=None):
+        reservation = self.get_object()
+        reservation.status = "seated"
+        reservation.save()
+        reservation.tables.update(status="occupied")
+        return Response(ReservationSerializer(reservation).data)
+
+    @action(detail=True, methods=["post"])
+    def no_show(self, request, pk=None):
+        reservation = self.get_object()
+        reservation.status = "no-show"
+        reservation.save()
+        reservation.tables.update(status="available")
+        return Response(ReservationSerializer(reservation).data)
+
+    @action(detail=False, methods=["get"], permission_classes=[IsManagerOrAbove])
+    def export_csv(self, request):
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        qs = self.get_queryset()
+        if start:
+            qs = qs.filter(date__gte=start)
+        if end:
+            qs = qs.filter(date__lte=end)
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="reservations.csv"'
+        writer = csv.writer(response)
+        writer.writerow(
+            ["ID", "Guest", "Phone", "Party", "Tables", "Date", "Start", "End", "Status", "Allergies", "Notes"]
+        )
+        for r in qs:
+            writer.writerow(
+                [
+                    r.id,
+                    r.guest_name,
+                    r.guest_phone,
+                    r.party_size,
+                    ",".join(t.label for t in r.tables.all()),
+                    r.date,
+                    r.start_time,
+                    r.end_time,
+                    r.status,
+                    ",".join(r.allergies),
+                    r.special_requests,
+                ]
+            )
+        return response
+
+
+class OrderViewSet(viewsets.ModelViewSet):
+    queryset = Order.objects.select_related("table", "reservation").all()
+    serializer_class = OrderSerializer
+
+    def get_permissions(self):
+        if self.action in ["create", "update", "partial_update", "send_to_kitchen"]:
+            return [IsWaiterOrAbove()]
+        return [IsAuthenticated()]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        status_filter = self.request.query_params.get("status")
+        if status_filter:
+            statuses = [s.strip() for s in status_filter.split(",") if s.strip()]
+            qs = qs.filter(status__in=statuses)
+        return qs
+
+    @action(detail=True, methods=["post"])
+    def send_to_kitchen(self, request, pk=None):
+        order = self.get_object()
+        if order.status != "open":
+            return Response(
+                {"error": "Only open orders can be sent to kitchen."}, status=status.HTTP_400_BAD_REQUEST
+            )
+        item_ids = [i["menuItemId"] for i in order.items]
+        menu_items = MenuItem.objects.filter(id__in=item_ids)
+        order.snapshot_prices = {str(m.id): m.price for m in menu_items}
+        order.status = "sent"
+        order.sent_at = timezone.now()
+        order.save()
+        return Response(OrderSerializer(order).data)
+
+    @action(detail=True, methods=["post"])
+    def advance_status(self, request, pk=None):
+        order = self.get_object()
+        transitions = {
+            "sent": "preparing",
+            "preparing": "ready",
+            "ready": "served",
+        }
+        next_status = transitions.get(order.status)
+        if not next_status:
+            return Response(
+                {"error": f"Cannot advance from status: {order.status}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if next_status == "served":
+            order.served_at = timezone.now()
+        order.status = next_status
+        order.save()
+        return Response(OrderSerializer(order).data)

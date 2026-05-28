@@ -1,0 +1,283 @@
+import { useState } from 'react'
+import { useApp, handleApiError, apiMappers, TAG_TO_API } from '../../App'
+import { api } from '../../apiClient'
+import { BookOpen, ChevronDown, ChevronRight, Plus, Edit2, Trash2, ToggleLeft, ToggleRight } from 'lucide-react'
+
+const TAGS = ['Vegan', 'GF', 'Spicy', 'Contains Nuts', 'Contains Dairy', 'Contains Shellfish']
+const TAG_COLORS = {
+  'Vegan': '#2ECC71', 'GF': '#3B8BD4', 'Spicy': '#E74C3C',
+  'Contains Nuts': '#E8A045', 'Contains Dairy': '#9B59B6', 'Contains Shellfish': '#1ABC9C',
+}
+
+function TagChip({ tag, selected, onClick }) {
+  const c = TAG_COLORS[tag]
+  return (
+    <span onClick={onClick} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2px 7px', borderRadius: 10, fontSize: 10, fontWeight: 500, cursor: onClick ? 'pointer' : 'default', background: selected ? `${c}25` : 'rgba(255,255,255,0.05)', border: `1px solid ${selected ? c : 'transparent'}`, color: selected ? c : 'rgba(255,255,255,0.3)', transition: 'all 0.1s', userSelect: 'none' }}>{tag}</span>
+  )
+}
+
+function ItemForm({ categoryId, item, onSave, onCancel, currency }) {
+  const [name, setName] = useState(item?.name ?? '')
+  const [desc, setDesc] = useState(item?.description ?? '')
+  const [price, setPrice] = useState(item ? String(item.price / 100) : '')
+  const [tags, setTags] = useState(item?.tags ?? [])
+  const [avail, setAvail] = useState(item?.available ?? true)
+  const [err, setErr] = useState(null)
+
+  const submit = () => {
+    const trimmed = name.trim()
+    if (!trimmed) { setErr('Name is required'); return }
+    const priceNum = parseFloat(price)
+    if (isNaN(priceNum) || priceNum < 0) { setErr('Enter a valid price'); return }
+    onSave({ name: trimmed, description: desc.trim(), price: Math.round(priceNum * 100), tags, available: avail, categoryId, imageUrl: item?.imageUrl ?? '' })
+  }
+
+  const inp = (val, setter, placeholder, type = 'text') => (
+    <input type={type} value={val} onChange={e => { setter(e.target.value); setErr(null) }} placeholder={placeholder} style={{ width: '100%', background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '7px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif", outline: 'none', boxSizing: 'border-box' }} />
+  )
+
+  return (
+    <div style={{ background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, padding: 14, margin: '8px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      {inp(name, setName, 'Item name *')}
+      {inp(desc, setDesc, 'Description (optional)')}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <input type="number" value={price} onChange={e => { setPrice(e.target.value); setErr(null) }} placeholder="Price" min={0} step={0.01} style={{ flex: 1, background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '7px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif" }} />
+        <button onClick={() => setAvail(a => !a)} style={{ display: 'flex', alignItems: 'center', gap: 6, background: avail ? 'rgba(46,204,113,0.1)' : 'rgba(255,255,255,0.05)', border: `1px solid ${avail ? '#2ECC71' : 'rgba(255,255,255,0.1)'}`, borderRadius: 6, padding: '7px 12px', cursor: 'pointer', color: avail ? '#2ECC71' : 'rgba(255,255,255,0.4)', fontSize: 12, fontFamily: "'DM Sans',sans-serif" }}>
+          {avail ? <ToggleRight size={15} /> : <ToggleLeft size={15} />}{avail ? 'Available' : 'Unavailable'}
+        </button>
+      </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+        {TAGS.map(t => <TagChip key={t} tag={t} selected={tags.includes(t)} onClick={() => setTags(ts => ts.includes(t) ? ts.filter(x => x !== t) : [...ts, t])} />)}
+      </div>
+      {err && <p style={{ color: '#E74C3C', fontSize: 12, margin: 0 }}>{err}</p>}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+        <button onClick={onCancel} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '6px 12px', cursor: 'pointer', color: 'rgba(255,255,255,0.5)', fontSize: 12, fontFamily: "'DM Sans',sans-serif" }}>Cancel</button>
+        <button onClick={submit} style={{ background: '#E8A045', border: 'none', borderRadius: 6, padding: '6px 14px', cursor: 'pointer', color: '#0D0D0F', fontSize: 12, fontWeight: 500, fontFamily: "'DM Sans',sans-serif" }}>Save Item</button>
+      </div>
+    </div>
+  )
+}
+
+function CategorySection({ cat, canEdit, currency }) {
+  const { state, dispatch } = useApp()
+  const [open, setOpen] = useState(true)
+  const [addingItem, setAddingItem] = useState(false)
+  const [editingItemId, setEditingItemId] = useState(null)
+  const items = state.menu.items.filter(i => i.categoryId === cat.id)
+  const { mapMenuItemFromApi } = apiMappers
+
+  return (
+    <div style={{ marginBottom: 4 }}>
+      <div onClick={() => setOpen(o => !o)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', background: 'rgba(255,255,255,0.03)', cursor: 'pointer', borderRadius: 8, transition: 'background 0.1s' }}
+        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')}
+        onMouseLeave={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}>
+        {open ? <ChevronDown size={15} color="rgba(255,255,255,0.4)" /> : <ChevronRight size={15} color="rgba(255,255,255,0.4)" />}
+        <span style={{ fontSize: 16 }}>{cat.icon}</span>
+        <span style={{ fontSize: 14, fontWeight: 500, color: '#F0F0F0', flex: 1 }}>{cat.name}</span>
+        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>{items.length} items</span>
+        {canEdit && (
+          <button
+            onClick={async (e) => {
+              e.stopPropagation()
+              const nextVisible = !cat.visible
+              dispatch({ type: 'UPDATE_MENU_CATEGORY', payload: { id: cat.id, visible: nextVisible } })
+              try {
+                await api.patch(`/categories/${cat.id}/`, { visible: nextVisible })
+              } catch (err) {
+                handleApiError(dispatch, err)
+              }
+            }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: cat.visible ? '#2ECC71' : 'rgba(255,255,255,0.2)', padding: 0 }}
+          >
+            {cat.visible ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+          </button>
+        )}
+      </div>
+      {open && (
+        <div style={{ padding: '4px 8px' }}>
+          {items.map(item => (
+            editingItemId === item.id ? (
+                <ItemForm
+                  key={item.id}
+                  categoryId={cat.id}
+                  item={item}
+                  currency={currency}
+                  onSave={async (data) => {
+                    dispatch({ type: 'UPDATE_MENU_ITEM', payload: { id: item.id, ...data } })
+                    try {
+                      const updated = await api.patch(`/menu/${item.id}/`, {
+                        name: data.name,
+                        description: data.description,
+                        price: data.price,
+                        tags: (data.tags ?? []).map((tag) => TAG_TO_API[tag] ?? tag),
+                        available: data.available,
+                        category: cat.id,
+                        image_url: item.imageUrl ?? '',
+                      })
+                      dispatch({ type: 'UPDATE_MENU_ITEM', payload: mapMenuItemFromApi(updated) })
+                    } catch (err) {
+                      handleApiError(dispatch, err)
+                    } finally {
+                      setEditingItemId(null)
+                    }
+                  }}
+                  onCancel={() => setEditingItemId(null)}
+                />
+              ) : (
+              <div key={item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 6, opacity: item.available ? 1 : 0.45, transition: 'background 0.1s' }}
+                onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
+                    <span style={{ fontSize: 13, color: '#F0F0F0' }}>{item.name}</span>
+                    {item.tags.map(t => <TagChip key={t} tag={t} selected />)}
+                    {!item.available && <span style={{ fontSize: 10, color: '#7F8C8D', background: 'rgba(127,140,141,0.1)', padding: '1px 5px', borderRadius: 3 }}>unavailable</span>}
+                  </div>
+                  {item.description && <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', margin: 0, fontWeight: 300 }}>{item.description}</p>}
+                </div>
+                <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 13, color: '#E8A045', flexShrink: 0 }}>{currency}{(item.price / 100).toFixed(0)}</span>
+                {canEdit && <>
+                  <button onClick={() => setEditingItemId(item.id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.3)', padding: 2 }}><Edit2 size={13} /></button>
+                  <button
+                    onClick={() =>
+                      dispatch({
+                        type: 'SHOW_CONFIRM',
+                        payload: {
+                          title: 'Delete Item',
+                          message: `Delete "${item.name}"?`,
+                          onConfirm: async () => {
+                            dispatch({ type: 'DELETE_MENU_ITEM', payload: item.id })
+                            try {
+                              await api.delete(`/menu/${item.id}/`)
+                            } catch (err) {
+                              handleApiError(dispatch, err)
+                            }
+                          },
+                        },
+                      })
+                    }
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#E74C3C44', padding: 2 }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                  <button
+                    onClick={async () => {
+                      const nextAvailable = !item.available
+                      dispatch({ type: 'UPDATE_MENU_ITEM', payload: { id: item.id, available: nextAvailable } })
+                      try {
+                        await api.patch(`/menu/${item.id}/`, { available: nextAvailable })
+                      } catch (err) {
+                        handleApiError(dispatch, err)
+                      }
+                    }}
+                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: item.available ? '#2ECC71' : 'rgba(255,255,255,0.2)', padding: 2 }}
+                  >
+                    {item.available ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
+                  </button>
+                </>}
+              </div>
+            )
+          ))}
+          {canEdit && !addingItem && (
+            <button onClick={() => setAddingItem(true)} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px', background: 'none', border: '1px dashed rgba(255,255,255,0.12)', borderRadius: 6, cursor: 'pointer', color: 'rgba(255,255,255,0.3)', fontSize: 12, fontFamily: "'DM Sans',sans-serif", margin: '4px 0', width: '100%', justifyContent: 'center' }}>
+              <Plus size={12} />Add Item
+            </button>
+          )}
+            {canEdit && addingItem && (
+            <ItemForm
+              categoryId={cat.id}
+              currency={currency}
+              onSave={async (data) => {
+                try {
+                  const created = await api.post('/menu/', {
+                    name: data.name,
+                    description: data.description,
+                    price: data.price,
+                    tags: (data.tags ?? []).map((tag) => TAG_TO_API[tag] ?? tag),
+                    available: data.available,
+                    category: cat.id,
+                    image_url: data.imageUrl ?? '',
+                  })
+                  dispatch({ type: 'ADD_MENU_ITEM', payload: mapMenuItemFromApi(created) })
+                } catch (err) {
+                  handleApiError(dispatch, err)
+                } finally {
+                  setAddingItem(false)
+                }
+              }}
+              onCancel={() => setAddingItem(false)}
+            />
+            )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function MenuModule() {
+  const { state, dispatch } = useApp()
+  const [newCatName, setNewCatName] = useState('')
+  const [addingCat, setAddingCat] = useState(false)
+  const canEdit = state.auth.role === 'admin' || state.auth.role === 'manager'
+  const currency = state.meta.currency
+  const { mapCategoryFromApi } = apiMappers
+
+  const cats = [...state.menu.categories].sort((a, b) => a.order - b.order)
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#0D0D0F', overflow: 'hidden' }}>
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.07)', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+        <BookOpen size={18} color="#E8A045" />
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>Menu</h2>
+        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', marginLeft: 4 }}>{state.menu.items.length} items · {state.menu.categories.length} categories</span>
+        <div style={{ flex: 1 }} />
+        {canEdit && (
+          <button onClick={() => setAddingCat(a => !a)} style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: 'rgba(255,255,255,0.7)', fontSize: 13, fontFamily: "'DM Sans',sans-serif" }}>
+            <Plus size={14} />Category
+          </button>
+        )}
+      </div>
+
+      {addingCat && (
+        <div style={{ padding: '10px 20px', borderBottom: '1px solid rgba(255,255,255,0.07)', display: 'flex', gap: 8 }}>
+            <input value={newCatName} onChange={e => setNewCatName(e.target.value)} placeholder="Category name" onKeyDown={async e => {
+              if (e.key === 'Enter' && newCatName.trim()) {
+                try {
+                  const created = await api.post('/categories/', { name: newCatName.trim(), icon: '🍽️', visible: true, order: cats.length })
+                  dispatch({ type: 'ADD_MENU_CATEGORY', payload: mapCategoryFromApi(created) })
+                  setNewCatName('')
+                  setAddingCat(false)
+                } catch (err) {
+                  handleApiError(dispatch, err)
+                }
+              }
+            }} style={{ flex: 1, background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '7px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif" }} autoFocus />
+            <button onClick={async () => {
+              if (newCatName.trim()) {
+                try {
+                  const created = await api.post('/categories/', { name: newCatName.trim(), icon: '🍽️', visible: true, order: cats.length })
+                  dispatch({ type: 'ADD_MENU_CATEGORY', payload: mapCategoryFromApi(created) })
+                  setNewCatName('')
+                  setAddingCat(false)
+                } catch (err) {
+                  handleApiError(dispatch, err)
+                }
+              }
+            }} style={{ background: '#E8A045', border: 'none', borderRadius: 6, padding: '7px 14px', cursor: 'pointer', color: '#0D0D0F', fontSize: 13, fontWeight: 500, fontFamily: "'DM Sans',sans-serif" }}>Add</button>
+          <button onClick={() => setAddingCat(false)} style={{ background: 'none', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '7px 12px', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', fontSize: 13, fontFamily: "'DM Sans',sans-serif" }}>Cancel</button>
+        </div>
+      )}
+
+      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 14px' }}>
+        {cats.length === 0 ? (
+          <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.2)', paddingTop: 60 }}>
+            <BookOpen size={40} style={{ marginBottom: 12, opacity: 0.4 }} />
+            <p>No menu categories yet</p>
+          </div>
+        ) : (
+          cats.map(cat => <CategorySection key={cat.id} cat={cat} canEdit={canEdit} currency={currency} />)
+        )}
+      </div>
+    </div>
+  )
+}

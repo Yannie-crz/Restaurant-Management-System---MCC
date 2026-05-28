@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: tableos-frontend
+    runtime: static
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: ./frontend/dist
+    pullRequestPreviewsEnabled: true
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://tableos-backend.onrender.com/api
+
+  - type: web
+    name: tableos-backend
+    runtime: python
+    buildCommand: >
+      cd backend &&
+      pip install -r requirements.txt &&
+      python manage.py migrate &&
+      python manage.py seed_data &&
+      python manage.py collectstatic --noinput
+    startCommand: cd backend && gunicorn tableos.wsgi --workers 2
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: tableos-backend.onrender.com
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://tableos-frontend.onrender.com
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tableos-db
+          property: connectionString
+
+databases:
+  - name: tableos-db
+    databaseName: tableos
+    plan: free

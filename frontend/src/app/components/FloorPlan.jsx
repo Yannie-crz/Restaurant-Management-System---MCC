@@ -1,0 +1,974 @@
+import { useRef, useState, useCallback } from 'react'
+import { useApp, TABLE_DIMS, STATUS_COLORS, nanoid, handleApiError, apiMappers, TODAY, computeEndTime } from '../../App'
+import { api } from '../../apiClient'
+import {
+  Save,
+  Undo2,
+  Redo2,
+  GitMerge,
+  Trash2,
+  Eye,
+  Pencil,
+  Plus,
+  CalendarPlus,
+  UserCheck,
+  Lock,
+  Unlock,
+  ClipboardList,
+  ShoppingBag,
+} from 'lucide-react'
+
+const GRID = 40
+const SNAP_V = (v) => Math.round(v / GRID) * GRID
+
+function getTableStyle(type) {
+  if (type === 'round2' || type === 'round4') return { borderRadius: '50%' }
+  if (type === 'cottage') return { borderRadius: 16, borderStyle: 'double', borderWidth: 4 }
+  return { borderRadius: 8 }
+}
+
+function TableCard({ table, dragging, selected, shaking, editMode, onPointerDown, onClickLive }) {
+  const dim = TABLE_DIMS[table.type]
+  const color = STATUS_COLORS[table.status]
+  const border = selected ? '#3B8BD4' : color
+  return (
+    <div
+      onPointerDown={editMode ? onPointerDown : undefined}
+      onClick={!editMode ? onClickLive : undefined}
+      style={{
+        position: 'absolute',
+        left: table.x,
+        top: table.y,
+        width: dim.w,
+        height: dim.h,
+        border: `3px solid ${border}`,
+        boxShadow: `0 0 12px ${border}30`,
+        background: selected ? 'rgba(59,139,212,0.12)' : `${color}12`,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexDirection: 'column',
+        cursor: editMode ? 'grab' : 'pointer',
+        userSelect: 'none',
+        transition: dragging ? 'none' : 'border-color 0.15s ease-out, background 0.15s ease-out',
+        opacity: dragging ? 0.35 : 1,
+        animation: shaking ? 'shake 0.4s ease-out' : undefined,
+        zIndex: selected ? 5 : 2,
+        ...getTableStyle(table.type),
+      }}
+    >
+      <span
+        style={{
+          fontFamily: "'JetBrains Mono',monospace",
+          fontSize: table.type === 'round2' ? 11 : 14,
+          fontWeight: 500,
+          color: '#F0F0F0',
+          lineHeight: 1,
+        }}
+      >
+        {table.label}
+      </span>
+      <div
+        style={{
+          position: 'absolute',
+          bottom: table.type === 'round2' || table.type === 'round4' ? 8 : 3,
+          right: table.type === 'round2' || table.type === 'round4' ? 8 : 3,
+          background: 'rgba(0,0,0,0.6)',
+          borderRadius: 4,
+          padding: '1px 4px',
+          fontSize: 9,
+          color: 'rgba(255,255,255,0.6)',
+          fontFamily: "'JetBrains Mono',monospace",
+        }}
+      >
+        {table.capacity}
+      </div>
+      {table.groupId && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 4,
+            left: 4,
+            width: 6,
+            height: 6,
+            borderRadius: '50%',
+            background: '#3B8BD4',
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function GroupConnectors({ tables }) {
+  const groups = {}
+  tables.forEach((t) => {
+    if (t.groupId) {
+      if (!groups[t.groupId]) groups[t.groupId] = []
+      groups[t.groupId].push(t)
+    }
+  })
+  return (
+    <>
+      {Object.values(groups).flatMap((group, gi) =>
+        group.slice(0, -1).map((a, i) => {
+          const b = group[i + 1]
+          const da = TABLE_DIMS[a.type]
+          const db = TABLE_DIMS[b.type]
+          const ax = a.x + da.w / 2
+          const ay = a.y + da.h / 2
+          const bx = b.x + db.w / 2
+          const by = b.y + db.h / 2
+          const len = Math.sqrt((bx - ax) ** 2 + (by - ay) ** 2)
+          const angle = (Math.atan2(by - ay, bx - ax) * 180) / Math.PI
+          return (
+            <div
+              key={`${gi}-${i}`}
+              style={{
+                position: 'absolute',
+                left: ax,
+                top: ay,
+                width: len,
+                height: 2,
+                borderTop: '2px dashed rgba(59,139,212,0.45)',
+                transformOrigin: '0 50%',
+                transform: `rotate(${angle}deg)`,
+                pointerEvents: 'none',
+                zIndex: 1,
+              }}
+            />
+          )
+        }),
+      )}
+    </>
+  )
+}
+
+function ToolBtn({ icon, label, onClick, disabled, accent, danger }) {
+  return (
+    <button
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 5,
+        padding: '5px 10px',
+        border: 'none',
+        borderRadius: 6,
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        fontFamily: "'DM Sans',sans-serif",
+        fontSize: 12,
+        fontWeight: 500,
+        background: accent ? '#E8A045' : danger ? 'rgba(231,76,60,0.15)' : 'rgba(255,255,255,0.06)',
+        color: accent
+          ? '#0D0D0F'
+          : danger
+            ? '#E74C3C'
+            : disabled
+              ? 'rgba(255,255,255,0.25)'
+              : 'rgba(255,255,255,0.75)',
+        transition: 'all 0.1s ease-out',
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  )
+}
+
+const SPAWN_TYPES = [
+  { type: 'round2', label: 'Round (2)', cap: 2 },
+  { type: 'round4', label: 'Round (4)', cap: 4 },
+  { type: 'rect4', label: 'Table (4)', cap: 4 },
+  { type: 'rect8', label: 'Table (8)', cap: 8 },
+  { type: 'banquet12', label: 'Banquet (12)', cap: 12 },
+  { type: 'cottage', label: 'Cottage', cap: 12 },
+]
+
+function EditSidebar({ tables, onSpawn, onAddZone, zones }) {
+  return (
+    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
+      <div>
+        <p
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'rgba(255,255,255,0.35)',
+            letterSpacing: 1,
+            marginBottom: 8,
+            textTransform: 'uppercase',
+          }}
+        >
+          Add Table
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          {SPAWN_TYPES.map((s) => (
+            <button
+              key={s.type}
+              onClick={() => onSpawn(s.type, s.cap)}
+              style={{
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                borderRadius: 8,
+                padding: '8px 6px',
+                cursor: 'pointer',
+                color: 'rgba(255,255,255,0.7)',
+                fontSize: 11,
+                fontFamily: "'DM Sans',sans-serif",
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                justifyContent: 'center',
+              }}
+            >
+              <Plus size={11} />
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <p
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'rgba(255,255,255,0.35)',
+            letterSpacing: 1,
+            marginBottom: 8,
+            textTransform: 'uppercase',
+          }}
+        >
+          Zones
+        </p>
+        {zones.map((zone) => (
+          <div key={zone.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <div style={{ width: 14, height: 14, borderRadius: 3, background: zone.color, flexShrink: 0 }} />
+            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', flex: 1 }}>{zone.label}</span>
+          </div>
+        ))}
+        <button
+          onClick={onAddZone}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            background: 'none',
+            border: '1px dashed rgba(255,255,255,0.15)',
+            borderRadius: 6,
+            padding: '5px 10px',
+            cursor: 'pointer',
+            color: 'rgba(255,255,255,0.4)',
+            fontSize: 11,
+            fontFamily: "'DM Sans',sans-serif",
+            width: '100%',
+            justifyContent: 'center',
+          }}
+        >
+          <Plus size={11} />
+          Add Zone
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function LiveSidebar({ tables, reservations }) {
+  const available = tables.filter((t) => t.status === 'available').length
+  const reserved = tables.filter((t) => t.status === 'reserved').length
+  const occupied = tables.filter((t) => t.status === 'occupied').length
+  const blocked = tables.filter((t) => t.status === 'blocked').length
+  const TODAY_STR = new Date().toISOString().split('T')[0]
+  const nowMin = new Date().getHours() * 60 + new Date().getMinutes()
+  const upcoming = reservations.filter((r) => {
+    if (r.status !== 'upcoming' || r.date !== TODAY_STR) return false
+    const rm = parseInt(r.startTime.split(':')[0]) * 60 + parseInt(r.startTime.split(':')[1])
+    return rm - nowMin >= 0 && rm - nowMin <= 30
+  })
+  const legend = [
+    { label: 'Available', color: '#2ECC71' },
+    { label: 'Reserved', color: '#E8A045' },
+    { label: 'Occupied', color: '#E74C3C' },
+    { label: 'Blocked', color: '#7F8C8D' },
+  ]
+  return (
+    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
+      <div>
+        <p
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'rgba(255,255,255,0.35)',
+            letterSpacing: 1,
+            marginBottom: 8,
+            textTransform: 'uppercase',
+          }}
+        >
+          Legend
+        </p>
+        {legend.map((l) => (
+          <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
+            <div style={{ width: 10, height: 10, borderRadius: '50%', background: l.color, flexShrink: 0 }} />
+            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', fontWeight: 300 }}>{l.label}</span>
+          </div>
+        ))}
+      </div>
+      <div>
+        <p
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'rgba(255,255,255,0.35)',
+            letterSpacing: 1,
+            marginBottom: 8,
+            textTransform: 'uppercase',
+          }}
+        >
+          Today
+        </p>
+        {[
+          ['Available', available, '#2ECC71'],
+          ['Reserved', reserved, '#E8A045'],
+          ['Occupied', occupied, '#E74C3C'],
+          ['Blocked', blocked, '#7F8C8D'],
+        ].map(([l, v, c]) => (
+          <div key={l} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontWeight: 300 }}>{l}</span>
+            <span style={{ fontSize: 12, color: c, fontFamily: "'JetBrains Mono',monospace" }}>{v}</span>
+          </div>
+        ))}
+        {tables.length > 0 && occupied === tables.length && (
+          <div
+            style={{
+              marginTop: 8,
+              background: 'rgba(232,160,69,0.15)',
+              border: '1px solid #E8A04560',
+              borderRadius: 6,
+              padding: '5px 8px',
+              fontSize: 11,
+              color: '#E8A045',
+              textAlign: 'center',
+            }}
+          >
+            Full House
+          </div>
+        )}
+      </div>
+      {upcoming.length > 0 && (
+        <div>
+          <p
+            style={{
+              fontSize: 11,
+              fontWeight: 500,
+              color: 'rgba(255,255,255,0.35)',
+              letterSpacing: 1,
+              marginBottom: 8,
+              textTransform: 'uppercase',
+            }}
+          >
+            In 30 min
+          </p>
+          {upcoming.map((r) => (
+            <div
+              key={r.id}
+              style={{ marginBottom: 6, background: 'rgba(232,160,69,0.08)', borderRadius: 6, padding: '6px 8px' }}
+            >
+              <p style={{ fontSize: 12, color: '#F0F0F0', margin: 0 }}>{r.guestName}</p>
+              <p style={{ fontSize: 11, color: '#E8A045', margin: 0, fontFamily: "'JetBrains Mono',monospace" }}>
+                {r.startTime} · {r.partySize}p
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TablePopup({
+  table,
+  x,
+  y,
+  onClose,
+  state,
+  onSeatWalkIn,
+  onSeatReservation,
+  onCancelReservation,
+  onToggleBlock,
+  onClearTable,
+}) {
+  const { dispatch } = useApp()
+  const res = state.reservations.find(
+    (r) => r.tableIds.includes(table.id) && (r.status === 'upcoming' || r.status === 'seated'),
+  )
+  const order = state.orders.find((o) => o.tableId === table.id && o.status !== 'served' && o.status !== 'closed')
+  const canReserve = state.auth.role === 'admin' || state.auth.role === 'manager' || state.auth.role === 'waiter'
+  const canOrder = canReserve
+  const canCancel = state.auth.role === 'admin' || state.auth.role === 'manager'
+
+  const btn = (icon, label, onClick, color) => (
+    <button
+      key={label}
+      onClick={() => {
+        onClick()
+        onClose()
+      }}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        width: '100%',
+        padding: '8px 12px',
+        background: 'none',
+        border: 'none',
+        cursor: 'pointer',
+        color: color ?? 'rgba(255,255,255,0.75)',
+        fontSize: 13,
+        fontFamily: "'DM Sans',sans-serif",
+        textAlign: 'left',
+        borderRadius: 6,
+        transition: 'background 0.1s',
+      }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.06)')}
+      onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
+    >
+      {icon}
+      {label}
+    </button>
+  )
+
+  const actions = []
+
+  if (table.status === 'available') {
+    if (canReserve)
+      actions.push(
+        btn(<CalendarPlus size={14} />, 'New Reservation', () =>
+          dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: { tableId: table.id } } }),
+        ),
+      )
+    if (canOrder)
+      actions.push(
+        btn(
+          <UserCheck size={14} />,
+          'Seat Walk-In',
+          () => onSeatWalkIn(table),
+          '#2ECC71',
+        ),
+      )
+    if (canCancel)
+      actions.push(btn(<Lock size={14} />, 'Block Table', () => onToggleBlock(table, 'blocked'), '#7F8C8D'))
+  } else if (table.status === 'reserved') {
+    if (canOrder)
+      actions.push(btn(<UserCheck size={14} />, 'Seat Now', () => res && onSeatReservation(res), '#2ECC71'))
+    if (res)
+      actions.push(
+        btn(<ClipboardList size={14} />, 'View Reservation', () =>
+          dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: { reservationId: res.id } } }),
+        ),
+      )
+    if (canCancel && res)
+      actions.push(
+        btn(
+          <Unlock size={14} />,
+          'Cancel Booking',
+          () =>
+            dispatch({
+              type: 'SHOW_CONFIRM',
+              payload: {
+                title: 'Cancel Booking',
+                message: `Cancel reservation for ${res.guestName}?`,
+                onConfirm: () => onCancelReservation(res, table),
+              },
+            }),
+          '#E74C3C',
+        ),
+      )
+  } else if (table.status === 'occupied') {
+    if (canOrder)
+      actions.push(
+        btn(
+          <ShoppingBag size={14} />,
+          order ? 'View Order' : 'New Order',
+          () => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'order', data: { tableId: table.id } } }),
+        ),
+      )
+    if (canOrder)
+      actions.push(
+        btn(
+          <Trash2 size={14} />,
+          'Mark Done / Clear',
+          () =>
+            dispatch({
+              type: 'SHOW_CONFIRM',
+              payload: {
+                title: 'Clear Table',
+                message: `Clear ${table.label}? Order will be marked served and table freed.`,
+                onConfirm: () => onClearTable(table),
+              },
+            }),
+          '#E74C3C',
+        ),
+      )
+  } else if (table.status === 'blocked') {
+    if (canCancel) actions.push(btn(<Unlock size={14} />, 'Unblock Table', () => onToggleBlock(table, 'available'), '#2ECC71'))
+  }
+
+  return (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        position: 'absolute',
+        left: Math.min(x, 500),
+        top: y + 8,
+        zIndex: 20,
+        background: '#1A1A1C',
+        border: '1px solid rgba(255,255,255,0.12)',
+        borderRadius: 10,
+        padding: '6px',
+        minWidth: 190,
+        boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+      }}
+    >
+      <div style={{ padding: '6px 10px 8px', borderBottom: '1px solid rgba(255,255,255,0.07)', marginBottom: 4 }}>
+        <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 14, fontWeight: 500, color: '#F0F0F0' }}>
+          {table.label}
+        </span>
+        <span style={{ fontSize: 11, color: STATUS_COLORS[table.status], marginLeft: 8 }}>{table.status}</span>
+      </div>
+      {actions}
+    </div>
+  )
+}
+
+export function FloorPlan() {
+  const { state, dispatch } = useApp()
+  const { tables, zones } = state.layout
+  const { editMode, selectedTableIds } = state.ui
+  const canEdit = state.auth.role === 'admin' || state.auth.role === 'manager'
+  const [drag, setDrag] = useState(null)
+  const [shakingIds, setShakingIds] = useState([])
+  const [popup, setPopup] = useState(null)
+  const canvasRef = useRef(null)
+  const dirtyTableIds = useRef(new Set())
+
+  const { mapTableFromApi, mapZoneFromApi, mapReservationFromApi } = apiMappers
+
+  const patchTable = async (id, payload) => {
+    const apiPayload = {
+      ...payload,
+      group_id: payload.groupId,
+      zone_id: payload.zoneId,
+    }
+    delete apiPayload.groupId
+    delete apiPayload.zoneId
+    try {
+      await api.patch(`/tables/${id}/`, apiPayload)
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handlePointerDown = useCallback(
+    (e, table) => {
+      if (!editMode) return
+      e.preventDefault()
+      e.stopPropagation()
+      const rect = canvasRef.current.getBoundingClientRect()
+      setDrag({
+        tableId: table.id,
+        offX: e.clientX - rect.left - table.x,
+        offY: e.clientY - rect.top - table.y,
+        curX: table.x,
+        curY: table.y,
+      })
+      canvasRef.current.setPointerCapture(e.pointerId)
+    },
+    [editMode],
+  )
+
+  const handlePointerMove = useCallback(
+    (e) => {
+      if (!drag) return
+      const rect = canvasRef.current.getBoundingClientRect()
+      setDrag((d) => (d ? { ...d, curX: e.clientX - rect.left - d.offX, curY: e.clientY - rect.top - d.offY } : null))
+    },
+    [drag],
+  )
+
+  const handlePointerUp = useCallback(
+    (e) => {
+      if (!drag) return
+      const rect = canvasRef.current.getBoundingClientRect()
+      const rawX = e.clientX - rect.left - drag.offX
+      const rawY = e.clientY - rect.top - drag.offY
+      const snX = Math.max(20, Math.min(SNAP_V(rawX), rect.width - 60))
+      const snY = Math.max(20, Math.min(SNAP_V(rawY), rect.height - 60))
+      const moving = tables.find((t) => t.id === drag.tableId)
+      const dim = TABLE_DIMS[moving.type]
+      const collision = tables.find((o) => {
+        if (o.id === drag.tableId) return false
+        const od = TABLE_DIMS[o.type]
+        const p = 8
+        return snX - p < o.x + od.w + p && snX + dim.w + p > o.x - p && snY - p < o.y + od.h + p && snY + dim.h + p > o.y - p
+      })
+      if (collision) {
+        setShakingIds((ids) => [...ids, collision.id])
+        setTimeout(() => setShakingIds((ids) => ids.filter((id) => id !== collision.id)), 500)
+        dispatch({ type: 'SHOW_TOAST', payload: { message: `Cannot place here — overlaps with ${collision.label}`, type: 'error' } })
+      } else {
+        dispatch({ type: 'MOVE_TABLE', payload: { id: drag.tableId, x: snX, y: snY } })
+        dirtyTableIds.current.add(drag.tableId)
+      }
+      setDrag(null)
+    },
+    [drag, tables, dispatch],
+  )
+
+  const handleSpawn = async (type, cap) => {
+    const nums = tables.map((t) => parseInt(t.label.replace(/\D/g, ''))).filter((n) => !isNaN(n))
+    const next = nums.length > 0 ? Math.max(...nums) + 1 : 1
+    const payload = {
+      label: `T${next}`,
+      type,
+      x: SNAP_V(80 + Math.random() * 200),
+      y: SNAP_V(80 + Math.random() * 120),
+      rotation: 0,
+      capacity: cap,
+      status: 'available',
+      group_id: null,
+      zone_id: null,
+      notes: '',
+    }
+    try {
+      const created = await api.post('/tables/', payload)
+      dispatch({ type: 'ADD_TABLE', payload: mapTableFromApi(created) })
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleAddZone = async () => {
+    try {
+      const created = await api.post('/zones/', { label: 'New Zone', color: '#1D3A5F', x: 80, y: 80, width: 200, height: 150 })
+      dispatch({ type: 'ADD_ZONE', payload: mapZoneFromApi(created) })
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleToggleBlock = async (table, status) => {
+    dispatch({ type: 'SET_TABLE_STATUS', payload: { id: table.id, status } })
+    await patchTable(table.id, { status })
+  }
+
+  const handleSeatWalkIn = async (table) => {
+    const now = new Date()
+    const startTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    const endTime = computeEndTime(startTime, state.meta.slotDuration)
+    try {
+      const res = await api.post('/reservations/', {
+        guest_name: 'Walk-in',
+        party_size: 1,
+        table_ids: [table.id],
+        date: TODAY,
+        start_time: startTime,
+        end_time: endTime,
+        status: 'seated',
+      })
+      const mapped = mapReservationFromApi(res)
+      dispatch({ type: 'ADD_RESERVATION', payload: mapped })
+      dispatch({ type: 'SET_TABLE_STATUS', payload: { id: table.id, status: 'occupied' } })
+      dispatch({ type: 'SHOW_TOAST', payload: { message: `Walk-in seated at ${table.label}`, type: 'success' } })
+      patchTable(table.id, { status: 'occupied' })
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleSeatReservation = async (res) => {
+    try {
+      const updated = await api.post(`/reservations/${res.id}/seat/`, {})
+      const mapped = mapReservationFromApi(updated)
+      dispatch({ type: 'UPDATE_RESERVATION', payload: mapped })
+      mapped.tableIds.forEach((id) => dispatch({ type: 'SET_TABLE_STATUS', payload: { id, status: 'occupied' } }))
+      dispatch({ type: 'SHOW_TOAST', payload: { message: `${res.guestName} seated`, type: 'success' } })
+      mapped.tableIds.forEach((id) => patchTable(id, { status: 'occupied' }))
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleCancelReservation = async (res, table) => {
+    try {
+      await api.patch(`/reservations/${res.id}/`, { status: 'cancelled', cancel_reason: 'other' })
+      dispatch({ type: 'UPDATE_RESERVATION', payload: { id: res.id, status: 'cancelled', cancelReason: 'other' } })
+      dispatch({ type: 'SET_TABLE_STATUS', payload: { id: table.id, status: 'available' } })
+      dispatch({ type: 'SHOW_TOAST', payload: { message: 'Reservation cancelled', type: 'warning' } })
+      await patchTable(table.id, { status: 'available' })
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleClearTable = async (table) => {
+    dispatch({ type: 'CLEAR_TABLE', payload: table.id })
+    try {
+      await api.post(`/tables/${table.id}/clear/`, {})
+      dispatch({ type: 'SHOW_TOAST', payload: { message: `${table.label} cleared`, type: 'success' } })
+      patchTable(table.id, { status: 'available' })
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleMerge = async () => {
+    const groupId = 'grp_' + nanoid(6)
+    dispatch({ type: 'MERGE_TABLES', payload: { tableIds: selectedTableIds, groupId } })
+    dispatch({ type: 'SHOW_TOAST', payload: { message: 'Tables merged', type: 'success' } })
+    await Promise.all(selectedTableIds.map((id) => patchTable(id, { groupId })))
+  }
+
+  const handleUnmerge = async (groupId) => {
+    dispatch({ type: 'UNMERGE_TABLES', payload: groupId })
+    await Promise.all(
+      tables.filter((t) => t.groupId === groupId).map((t) => patchTable(t.id, { groupId: null })),
+    )
+  }
+
+  const handleDeleteTable = async (tableId) => {
+    dispatch({ type: 'DELETE_TABLE', payload: tableId })
+    dispatch({ type: 'CLEAR_SELECTION' })
+    try {
+      await api.delete(`/tables/${tableId}/`)
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleSaveLayout = async () => {
+    const ids = Array.from(dirtyTableIds.current)
+    dirtyTableIds.current.clear()
+    dispatch({ type: 'SAVE_LAYOUT' })
+    if (ids.length === 0) {
+      dispatch({ type: 'SHOW_TOAST', payload: { message: 'Layout saved', type: 'success' } })
+      return
+    }
+    const byId = new Map(tables.map((t) => [t.id, t]))
+    try {
+      await Promise.all(
+        ids.map((id) => {
+          const table = byId.get(id)
+          if (!table) return null
+          return patchTable(id, { x: table.x, y: table.y, rotation: table.rotation, groupId: table.groupId, zoneId: table.zoneId })
+        }),
+      )
+      dispatch({ type: 'SHOW_TOAST', payload: { message: 'Layout saved', type: 'success' } })
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const savedAgo = state.layout.savedAt
+    ? (() => {
+        const d = Math.floor((Date.now() - new Date(state.layout.savedAt).getTime()) / 60000)
+        return d === 0 ? 'just now' : `${d} min ago`
+      })()
+    : null
+
+  const popupTable = popup ? tables.find((t) => t.id === popup.tableId) : null
+
+  return (
+    <div style={{ display: 'flex', height: '100%', position: 'relative', overflow: 'hidden' }}>
+      <div
+        ref={canvasRef}
+        style={{
+          flex: 1,
+          background: '#0A1628',
+          backgroundImage:
+            'linear-gradient(rgba(56,139,255,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(56,139,255,0.06) 1px,transparent 1px)',
+          backgroundSize: '40px 40px',
+          position: 'relative',
+          overflow: 'hidden',
+          cursor: drag ? 'grabbing' : 'default',
+        }}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onClick={() => {
+          setPopup(null)
+          dispatch({ type: 'CLEAR_SELECTION' })
+        }}
+      >
+        {zones.map((zone) => (
+          <div
+            key={zone.id}
+            style={{
+              position: 'absolute',
+              left: zone.x,
+              top: zone.y,
+              width: zone.width,
+              height: zone.height,
+              background: zone.color + '20',
+              border: `1px dashed ${zone.color}55`,
+              borderRadius: 8,
+              pointerEvents: 'none',
+            }}
+          >
+            <span style={{ position: 'absolute', top: 5, left: 8, fontSize: 11, fontWeight: 300, color: zone.color + 'BB' }}>
+              {zone.label}
+            </span>
+          </div>
+        ))}
+        <GroupConnectors tables={tables} />
+        {tables.map((table) => {
+          const isDragging = drag?.tableId === table.id
+          const displayTable = isDragging ? { ...table, x: drag.curX, y: drag.curY } : table
+          return (
+            <TableCard
+              key={table.id}
+              table={displayTable}
+              dragging={isDragging}
+              selected={selectedTableIds.includes(table.id)}
+              shaking={shakingIds.includes(table.id)}
+              editMode={editMode}
+              onPointerDown={(e) => {
+                if (e.shiftKey && editMode) {
+                  e.stopPropagation()
+                  dispatch({ type: 'SELECT_TABLE', payload: table.id })
+                } else {
+                  handlePointerDown(e, table)
+                }
+              }}
+              onClickLive={(e) => {
+                e.stopPropagation()
+                const dim = TABLE_DIMS[table.type]
+                setPopup({ tableId: table.id, x: table.x + dim.w / 2, y: table.y + dim.h })
+              }}
+            />
+          )
+        })}
+        {tables.length === 0 && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              color: 'rgba(56,139,255,0.35)',
+            }}
+          >
+            <div style={{ fontSize: 56 }}>⊞</div>
+            <p style={{ fontWeight: 300, fontSize: 16 }}>No tables on canvas</p>
+            <p style={{ fontSize: 13, opacity: 0.6 }}>Switch to Edit Mode and add your first table</p>
+          </div>
+        )}
+        {popupTable && popup && (
+          <TablePopup
+            table={popupTable}
+            x={popup.x}
+            y={popup.y}
+            onClose={() => setPopup(null)}
+            state={state}
+            onSeatWalkIn={handleSeatWalkIn}
+            onSeatReservation={handleSeatReservation}
+            onCancelReservation={handleCancelReservation}
+            onToggleBlock={handleToggleBlock}
+            onClearTable={handleClearTable}
+          />
+        )}
+
+        {canEdit && (
+          <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', background: '#161618', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+            {[
+              { active: !editMode, label: 'Live Ops', icon: <Eye size={13} />, toggle: editMode },
+              { active: editMode, label: 'Edit Layout', icon: <Pencil size={13} />, toggle: !editMode },
+            ].map((b) => (
+              <button
+                key={b.label}
+                onClick={() => {
+                  if (b.toggle) dispatch({ type: 'TOGGLE_EDIT_MODE' })
+                }}
+                style={{
+                  padding: '7px 14px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 500,
+                  fontFamily: "'DM Sans',sans-serif",
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  background: b.active ? '#E8A045' : 'transparent',
+                  color: b.active ? '#0D0D0F' : 'rgba(255,255,255,0.45)',
+                }}
+              >
+                {b.icon}
+                {b.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {editMode && (
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 16,
+              left: '50%',
+              transform: 'translateX(-50%)',
+              display: 'flex',
+              gap: 6,
+              background: '#161618',
+              border: '1px solid rgba(255,255,255,0.1)',
+              borderRadius: 10,
+              padding: '8px 10px',
+              alignItems: 'center',
+            }}
+          >
+            <ToolBtn icon={<Undo2 size={14} />} label="Undo" onClick={() => dispatch({ type: 'UNDO' })} disabled={state.layout.historyIndex <= 0} />
+            <ToolBtn icon={<Redo2 size={14} />} label="Redo" onClick={() => dispatch({ type: 'REDO' })} disabled={state.layout.historyIndex >= state.layout.history.length - 1} />
+            <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.1)' }} />
+            {selectedTableIds.length >= 2 && <ToolBtn icon={<GitMerge size={14} />} label="Merge" onClick={handleMerge} accent />}
+            {selectedTableIds.length === 1 &&
+              (() => {
+                const sel = tables.find((t) => t.id === selectedTableIds[0])
+                return sel?.groupId ? <ToolBtn icon={<GitMerge size={14} />} label="Unmerge" onClick={() => handleUnmerge(sel.groupId)} /> : null
+              })()}
+            {selectedTableIds.length === 1 && state.auth.role === 'admin' && (
+              <ToolBtn
+                icon={<Trash2 size={14} />}
+                label="Delete"
+                onClick={() =>
+                  dispatch({
+                    type: 'SHOW_CONFIRM',
+                    payload: {
+                      title: 'Delete Table',
+                      message: `Delete ${tables.find((t) => t.id === selectedTableIds[0])?.label}?`,
+                      onConfirm: () => handleDeleteTable(selectedTableIds[0]),
+                    },
+                  })
+                }
+                danger
+              />
+            )}
+            <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.1)' }} />
+            <ToolBtn icon={<Save size={14} />} label="Save Layout" onClick={handleSaveLayout} accent />
+            {savedAgo && <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)' }}>Saved {savedAgo}</span>}
+          </div>
+        )}
+      </div>
+
+      <div style={{ width: 220, background: '#161618', borderLeft: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        {editMode ? (
+          <EditSidebar tables={tables} onSpawn={handleSpawn} onAddZone={handleAddZone} zones={zones} />
+        ) : (
+          <LiveSidebar tables={tables} reservations={state.reservations} />
+        )}
+      </div>
+
+      <style>{`@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}`}</style>
+    </div>
+  )
+}
