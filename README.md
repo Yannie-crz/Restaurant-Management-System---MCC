@@ -1,7 +1,8 @@
-
 # TableOS — Restaurant Management System
 
 TableOS is a tablet-first Restaurant Management System with a React frontend and Django REST API backend.
+
+**mcc-profe6** — Object Oriented Programming Project for PROFE6
 
 ## Local development
 
@@ -25,4 +26,3 @@ cd frontend
 npm install
 npm run dev
 ```
-  
