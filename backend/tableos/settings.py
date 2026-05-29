@@ -79,6 +79,7 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOWED_ORIGINS = [o for o in config("CORS_ALLOWED_ORIGINS", default="http://localhost:5173").split(",") if o]
+CORS_ALLOW_CREDENTIALS = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
