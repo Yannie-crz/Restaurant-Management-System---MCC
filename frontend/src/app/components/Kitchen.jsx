@@ -39,7 +39,7 @@ function OrderCard({ order, onAdvance }) {
   const { state, dispatch } = useApp()
   const table = state.layout.tables.find(t => t.id === order.tableId)
   const next = NEXT_STATUS[order.status]
-  const shortId = order.id.replace('ord_', '').slice(0, 6).toUpperCase()
+  const shortId = String(order.id).slice(-6).toUpperCase()
 
   const sentTime = order.sentAt ? new Date(order.sentAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
 
