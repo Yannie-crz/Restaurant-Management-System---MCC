@@ -39,12 +39,20 @@ class PINLoginView(views.APIView):
                 status=status.HTTP_401_UNAUTHORIZED
             )
         
-        username, role = PIN_CREDENTIALS[pin]
+        username, role_level = PIN_CREDENTIALS[pin]
         try:
             user = User.objects.get(username=username)
         except User.DoesNotExist:
             return Response(
                 {"detail": "User not found"},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+
+        try:
+            role_name = user.profile.role
+        except UserProfile.DoesNotExist:
+            return Response(
+                {"detail": "User profile not found"},
                 status=status.HTTP_401_UNAUTHORIZED
             )
         
@@ -55,7 +63,7 @@ class PINLoginView(views.APIView):
             "user": {
                 "id": user.id,
                 "username": user.username,
-                "role": role,
+                "role": role_name,
             }
         })
 
