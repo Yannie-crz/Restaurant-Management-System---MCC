@@ -2,8 +2,9 @@ services:
   - type: web
     name: tableos-frontend
     runtime: static
-    buildCommand: cd frontend && npm install && npm run build
-    staticPublishPath: ./frontend/dist
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
     pullRequestPreviewsEnabled: true
     routes:
       - type: rewrite
@@ -18,12 +19,12 @@ services:
     runtime: python
     plan: free
     buildCommand: >
-      cd backend &&
       pip install -r requirements.txt &&
       python manage.py migrate &&
       python manage.py seed_data &&
       python manage.py collectstatic --noinput
-    startCommand: cd backend && gunicorn tableos.wsgi --workers 1
+    startCommand: gunicorn tableos.wsgi --workers 1
+    rootDir: backend
     envVars:
       - key: SECRET_KEY
         generateValue: true
