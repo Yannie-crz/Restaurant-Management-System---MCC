@@ -12,5 +12,6 @@ router.register("reservations", views.ReservationViewSet)
 router.register("orders", views.OrderViewSet)
 
 urlpatterns = [
+    path("health/", views.HealthView.as_view(), name="health"),
     path("", include(router.urls)),
 ]

@@ -4,12 +4,11 @@ from django.contrib.auth.models import User
 
 class UserProfile(models.Model):
     ROLES = [
-        ("kitchen", "Kitchen"),
-        ("waiter", "Waiter"),
-        ("manager", "Manager"),
-        ("admin", "Admin"),
+        ("manager", "Admin/Manager"),
+        ("waiter", "Waiter/Kitchen"),
     ]
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
+    pin = models.CharField(max_length=10, unique=True, null=True, blank=True)
     role = models.CharField(max_length=20, choices=ROLES)
 
     def __str__(self):

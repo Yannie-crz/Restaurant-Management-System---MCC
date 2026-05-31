@@ -53,6 +53,11 @@ export const TAG_FROM_API = {
 
 export const TAG_TO_API = Object.fromEntries(Object.entries(TAG_FROM_API).map(([k, v]) => [v, k]))
 
+export const ROLE_LABELS = {
+  manager: 'Admin/Manager',
+  waiter: 'Waiter/Kitchen',
+}
+
 export const hasConflict = (tableIds, date, start, end, reservations, excludeId) =>
   reservations.find(
     (r) =>

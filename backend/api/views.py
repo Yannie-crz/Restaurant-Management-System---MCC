@@ -1,5 +1,4 @@
 from django.utils import timezone
-from django.contrib.auth.models import User
 from rest_framework import viewsets, status, views
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -18,14 +17,7 @@ from .serializers import (
     OrderSerializer,
     RestaurantMetaSerializer,
 )
-from .permissions import IsManagerOrAbove, IsAdmin, IsWaiterOrAbove
-
-PIN_CREDENTIALS = {
-    "1234": ("admin", 4),
-    "5678": ("manager", 3),
-    "0000": ("waiter", 2),
-    "9999": ("kitchen", 1),
-}
+from .permissions import IsManagerOrAbove, IsAdmin, IsWaiterOrAbove, role_group
 
 
 class PINLoginView(views.APIView):
@@ -33,28 +25,20 @@ class PINLoginView(views.APIView):
     
     def post(self, request):
         pin = request.data.get("pin", "").strip()
-        if pin not in PIN_CREDENTIALS:
+        if not pin:
             return Response(
                 {"detail": "Invalid PIN"},
                 status=status.HTTP_401_UNAUTHORIZED
             )
-        
-        username, role_level = PIN_CREDENTIALS[pin]
         try:
-            user = User.objects.get(username=username)
-        except User.DoesNotExist:
-            return Response(
-                {"detail": "User not found"},
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-
-        try:
-            role_name = user.profile.role
+            profile = UserProfile.objects.select_related("user").get(pin=pin)
         except UserProfile.DoesNotExist:
             return Response(
-                {"detail": "User profile not found"},
+                {"detail": "Invalid PIN"},
                 status=status.HTTP_401_UNAUTHORIZED
             )
+        user = profile.user
+        role_name = role_group(profile.role)
         
         refresh = RefreshToken.for_user(user)
         return Response({
@@ -66,6 +50,13 @@ class PINLoginView(views.APIView):
                 "role": role_name,
             }
         })
+
+
+class HealthView(views.APIView):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        return Response({"status": "ok"})
 
 
 class RestaurantMetaViewSet(viewsets.ModelViewSet):

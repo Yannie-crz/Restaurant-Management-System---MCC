@@ -218,7 +218,7 @@ export function MenuModule() {
   const { state, dispatch } = useApp()
   const [newCatName, setNewCatName] = useState('')
   const [addingCat, setAddingCat] = useState(false)
-  const canEdit = state.auth.role === 'admin' || state.auth.role === 'manager'
+  const canEdit = state.auth.role === 'manager'
   const currency = state.meta.currency
   const { mapCategoryFromApi } = apiMappers
 

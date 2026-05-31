@@ -87,7 +87,7 @@ export function Settings() {
   const [closeTime, setCloseTime] = useState(state.meta.closeTime)
   const [slot, setSlot] = useState(String(state.meta.slotDuration))
   const [dirty, setDirty] = useState(false)
-  const canExport = state.auth.role === 'admin' || state.auth.role === 'manager'
+  const canExport = state.auth.role === 'manager'
 
   const saveMeta = async () => {
     const payload = {

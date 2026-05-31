@@ -403,9 +403,9 @@ function TablePopup({
     (r) => r.tableIds.includes(table.id) && (r.status === 'upcoming' || r.status === 'seated'),
   )
   const order = state.orders.find((o) => o.tableId === table.id && o.status !== 'served' && o.status !== 'closed')
-  const canReserve = state.auth.role === 'admin' || state.auth.role === 'manager' || state.auth.role === 'waiter'
+  const canReserve = state.auth.role === 'manager' || state.auth.role === 'waiter'
   const canOrder = canReserve
-  const canCancel = state.auth.role === 'admin' || state.auth.role === 'manager'
+  const canCancel = state.auth.role === 'manager'
 
   const btn = (icon, label, onClick, color) => (
     <button
@@ -545,7 +545,7 @@ export function FloorPlan() {
   const { state, dispatch } = useApp()
   const { tables, zones } = state.layout
   const { editMode, selectedTableIds } = state.ui
-  const canEdit = state.auth.role === 'admin' || state.auth.role === 'manager'
+  const canEdit = state.auth.role === 'manager'
   const [drag, setDrag] = useState(null)
   const [shakingIds, setShakingIds] = useState([])
   const [popup, setPopup] = useState(null)
@@ -936,16 +936,16 @@ export function FloorPlan() {
                 const sel = tables.find((t) => t.id === selectedTableIds[0])
                 return sel?.groupId ? <ToolBtn icon={<GitMerge size={14} />} label="Unmerge" onClick={() => handleUnmerge(sel.groupId)} /> : null
               })()}
-            {selectedTableIds.length === 1 && state.auth.role === 'admin' && (
+            {selectedTableIds.length === 1 && state.auth.role === 'manager' && (
               <ToolBtn
                 icon={<Trash2 size={14} />}
-                label="Delete"
+                label="Remove"
                 onClick={() =>
                   dispatch({
                     type: 'SHOW_CONFIRM',
                     payload: {
-                      title: 'Delete Table',
-                      message: `Delete ${tables.find((t) => t.id === selectedTableIds[0])?.label}?`,
+                      title: 'Remove Table',
+                      message: `Remove ${tables.find((t) => t.id === selectedTableIds[0])?.label}?`,
                       onConfirm: () => handleDeleteTable(selectedTableIds[0]),
                     },
                   })

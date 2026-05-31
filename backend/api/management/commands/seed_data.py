@@ -8,17 +8,21 @@ class Command(BaseCommand):
     help = "Seed TableOS with demo data"
 
     def handle(self, *args, **kwargs):
-        for username, role, password in [
-            ("admin", "admin", "admin1234"),
-            ("manager", "manager", "mgr5678"),
-            ("waiter", "waiter", "wait0000"),
-            ("kitchen", "kitchen", "kitch999"),
+        for username, role, password, pin in [
+            ("admin", "manager", "admin1234", "1234"),
+            ("manager", "manager", "mgr5678", "5678"),
+            ("waiter", "waiter", "wait0000", "0000"),
+            ("kitchen", "waiter", "kitch999", "9999"),
         ]:
             user, created = User.objects.get_or_create(username=username)
             if created:
                 user.set_password(password)
                 user.save()
-            UserProfile.objects.get_or_create(user=user, defaults={"role": role})
+            profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"role": role, "pin": pin})
+            if profile.role != role or profile.pin != pin:
+                profile.role = role
+                profile.pin = pin
+                profile.save(update_fields=["role", "pin"])
 
         RestaurantMeta.objects.get_or_create(
             restaurant_name="TableOS Demo",

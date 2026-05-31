@@ -138,8 +138,8 @@ export function Reservations() {
   const [filterDate, setFilterDate] = useState(TODAY)
   const [filterStatus, setFilterStatus] = useState('all')
   const [sortBy, setSortBy] = useState('time')
-  const canCancel = state.auth.role === 'admin' || state.auth.role === 'manager'
-  const canCreate = state.auth.role !== 'kitchen'
+  const canCancel = state.auth.role === 'manager'
+  const canCreate = state.auth.role === 'manager' || state.auth.role === 'waiter'
   const { mapReservationFromApi } = apiMappers
 
   const filtered = useMemo(() => {

@@ -1,13 +1,13 @@
-import { useApp } from '../../App'
+import { useApp, ROLE_LABELS } from '../../App'
 import { setAccessToken } from '../../apiClient'
 import { UtensilsCrossed, LayoutGrid, CalendarDays, BookOpen, ChefHat, Settings } from 'lucide-react'
 
 const NAV_ITEMS = [
-  { module: 'floor', label: 'Floor Plan', icon: <LayoutGrid size={16} />, roles: ['admin', 'manager', 'waiter', 'kitchen'] },
-  { module: 'reservations', label: 'Reservations', icon: <CalendarDays size={16} />, roles: ['admin', 'manager', 'waiter', 'kitchen'] },
-  { module: 'menu', label: 'Menu', icon: <BookOpen size={16} />, roles: ['admin', 'manager', 'waiter', 'kitchen'] },
-  { module: 'kitchen', label: 'Kitchen', icon: <ChefHat size={16} />, roles: ['admin', 'manager', 'waiter', 'kitchen'] },
-  { module: 'settings', label: 'Settings', icon: <Settings size={16} />, roles: ['admin'] },
+  { module: 'floor', label: 'Floor Plan', icon: <LayoutGrid size={16} />, roles: ['manager', 'waiter'] },
+  { module: 'reservations', label: 'Reservations', icon: <CalendarDays size={16} />, roles: ['manager', 'waiter'] },
+  { module: 'menu', label: 'Menu', icon: <BookOpen size={16} />, roles: ['manager', 'waiter'] },
+  { module: 'kitchen', label: 'Kitchen', icon: <ChefHat size={16} />, roles: ['manager', 'waiter'] },
+  { module: 'settings', label: 'Settings', icon: <Settings size={16} />, roles: ['manager'] },
 ]
 
 export function TopNav() {
@@ -60,7 +60,7 @@ export function TopNav() {
       {/* Right side */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
         <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 13, fontWeight: 300 }}>
-          {state.auth.role?.charAt(0).toUpperCase()}{state.auth.role?.slice(1)}
+          {ROLE_LABELS[state.auth.role] ?? ''}
         </span>
         <button
           onClick={() => {
