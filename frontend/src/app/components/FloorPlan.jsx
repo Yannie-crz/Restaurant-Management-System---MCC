@@ -362,36 +362,37 @@ function LiveSidebar({ tables, reservations }) {
     { label: 'Occupied', color: '#E74C3C' },
     { label: 'Blocked', color: '#7F8C8D' },
   ]
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 900
   return (
-    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
+    <div style={{ padding: isMobile ? 10 : 14, display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto', flex: 1 }}>
       <div>
         <p
           style={{
-            fontSize: 11,
+            fontSize: isMobile ? 10 : 11,
             fontWeight: 500,
             color: 'rgba(255,255,255,0.35)',
             letterSpacing: 1,
-            marginBottom: 8,
+            marginBottom: 6,
             textTransform: 'uppercase',
           }}
         >
           Legend
         </p>
         {legend.map((l) => (
-          <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 5 }}>
-            <div style={{ width: 10, height: 10, borderRadius: '50%', background: l.color, flexShrink: 0 }} />
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', fontWeight: 300 }}>{l.label}</span>
+          <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <div style={{ width: 8, height: 8, borderRadius: '50%', background: l.color, flexShrink: 0 }} />
+            <span style={{ fontSize: isMobile ? 11 : 12, color: 'rgba(255,255,255,0.55)', fontWeight: 300 }}>{l.label}</span>
           </div>
         ))}
       </div>
       <div>
         <p
           style={{
-            fontSize: 11,
+            fontSize: isMobile ? 10 : 11,
             fontWeight: 500,
             color: 'rgba(255,255,255,0.35)',
             letterSpacing: 1,
-            marginBottom: 8,
+            marginBottom: 6,
             textTransform: 'uppercase',
           }}
         >
@@ -403,9 +404,9 @@ function LiveSidebar({ tables, reservations }) {
           ['Occupied', occupied, '#E74C3C'],
           ['Blocked', blocked, '#7F8C8D'],
         ].map(([l, v, c]) => (
-          <div key={l} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', fontWeight: 300 }}>{l}</span>
-            <span style={{ fontSize: 12, color: c, fontFamily: "'JetBrains Mono',monospace" }}>{v}</span>
+          <div key={l} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
+            <span style={{ fontSize: isMobile ? 11 : 12, color: 'rgba(255,255,255,0.45)', fontWeight: 300 }}>{l}</span>
+            <span style={{ fontSize: isMobile ? 11 : 12, color: c, fontFamily: "'JetBrains Mono',monospace" }}>{v}</span>
           </div>
         ))}
         {tables.length > 0 && occupied === tables.length && (
@@ -429,11 +430,11 @@ function LiveSidebar({ tables, reservations }) {
         <div>
           <p
             style={{
-              fontSize: 11,
+              fontSize: isMobile ? 10 : 11,
               fontWeight: 500,
               color: 'rgba(255,255,255,0.35)',
               letterSpacing: 1,
-              marginBottom: 8,
+              marginBottom: 6,
               textTransform: 'uppercase',
             }}
           >
@@ -442,10 +443,10 @@ function LiveSidebar({ tables, reservations }) {
           {upcoming.map((r) => (
             <div
               key={r.id}
-              style={{ marginBottom: 6, background: 'rgba(232,160,69,0.08)', borderRadius: 6, padding: '6px 8px' }}
+              style={{ marginBottom: 5, background: 'rgba(232,160,69,0.08)', borderRadius: 6, padding: '5px 6px' }}
             >
-              <p style={{ fontSize: 12, color: '#F0F0F0', margin: 0 }}>{r.guestName}</p>
-              <p style={{ fontSize: 11, color: '#E8A045', margin: 0, fontFamily: "'JetBrains Mono',monospace" }}>
+              <p style={{ fontSize: isMobile ? 11 : 12, color: '#F0F0F0', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.guestName}</p>
+              <p style={{ fontSize: isMobile ? 10 : 11, color: '#E8A045', margin: 0, fontFamily: "'JetBrains Mono',monospace" }}>
                 {r.startTime} · {r.partySize}p
               </p>
             </div>
@@ -894,14 +895,14 @@ export function FloorPlan() {
         ref={canvasRef}
         style={{
           flex: isMobile ? 'none' : 1,
-          height: isMobile ? '60vh' : '100%',
-          minHeight: isMobile ? 360 : 'auto',
+          height: isMobile ? '55vh' : '100%',
+          minHeight: isMobile ? 320 : 'auto',
           background: '#0A1628',
           backgroundImage:
             'linear-gradient(rgba(56,139,255,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(56,139,255,0.06) 1px,transparent 1px)',
           backgroundSize: '40px 40px',
           position: 'relative',
-          overflow: 'hidden',
+          overflow: isMobile ? 'auto' : 'hidden',
           cursor: drag ? 'grabbing' : 'default',
           borderBottom: isMobile ? '1px solid rgba(255,255,255,0.07)' : 'none',
         }}
@@ -1066,6 +1067,7 @@ export function FloorPlan() {
 
       <div style={{
         width: isMobile ? '100%' : 220,
+        maxHeight: isMobile ? '45vh' : '100%',
         background: '#161618',
         borderLeft: isMobile ? 'none' : '1px solid rgba(255,255,255,0.07)',
         borderTop: isMobile ? '1px solid rgba(255,255,255,0.07)' : 'none',
