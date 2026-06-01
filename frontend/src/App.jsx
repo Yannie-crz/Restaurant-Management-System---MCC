@@ -634,7 +634,7 @@ export default function App() {
         ) : (
           <>
             <TopNav />
-            <div style={{ paddingTop: 56, height: 'calc(100vh - 56px)' }}>
+            <div style={{ paddingTop: typeof window !== 'undefined' && window.innerWidth < 900 ? 64 : 56, height: 'calc(100vh - 64px)' }}>
               {state.ui.activeModule === 'floor' && <FloorPlan />}
               {state.ui.activeModule === 'reservations' && <Reservations />}
               {state.ui.activeModule === 'menu' && <MenuModule />}

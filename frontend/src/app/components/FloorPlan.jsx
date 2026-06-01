@@ -189,8 +189,10 @@ const SPAWN_TYPES = [
 
 function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDeleteZone }) {
   const sortedTables = [...tables].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 900
+  
   return (
-    <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
+    <div style={{ padding: isMobile ? 10 : 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
       <div>
         <p
           style={{
@@ -213,18 +215,23 @@ function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDelet
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid rgba(255,255,255,0.1)',
                 borderRadius: 8,
-                padding: '8px 6px',
+                padding: isMobile ? '12px 8px' : '8px 6px',
                 cursor: 'pointer',
                 color: 'rgba(255,255,255,0.7)',
-                fontSize: 11,
+                fontSize: isMobile ? 12 : 11,
                 fontFamily: "'DM Sans',sans-serif",
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
                 justifyContent: 'center',
+                minHeight: isMobile ? 44 : 'auto',
+                fontWeight: 500,
+                transition: 'all 0.15s ease-out',
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.04)' }}
             >
-              <Plus size={11} />
+              <Plus size={isMobile ? 14 : 11} />
               {s.label}
             </button>
           ))}
@@ -247,20 +254,25 @@ function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDelet
           <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 6 }}>No tables yet.</p>
         )}
         {sortedTables.map((table) => (
-          <div key={table.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', flex: 1 }}>{table.label}</span>
+          <div key={table.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: isMobile ? 8 : 6, padding: '4px 0' }}>
+            <span style={{ fontSize: isMobile ? 13 : 12, color: 'rgba(255,255,255,0.65)', flex: 1, fontWeight: 500 }}>{table.label}</span>
             <button
               onClick={() => onDeleteTable(table.id)}
               style={{
                 background: 'rgba(231,76,60,0.12)',
                 border: '1px solid rgba(231,76,60,0.35)',
                 borderRadius: 6,
-                padding: '2px 6px',
+                padding: isMobile ? '8px 12px' : '2px 6px',
                 cursor: 'pointer',
                 color: '#E74C3C',
-                fontSize: 11,
+                fontSize: isMobile ? 12 : 11,
                 fontFamily: "'DM Sans',sans-serif",
+                minHeight: isMobile ? 36 : 'auto',
+                fontWeight: 500,
+                transition: 'all 0.15s ease-out',
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(231,76,60,0.25)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(231,76,60,0.12)' }}
             >
               Remove
             </button>
@@ -281,21 +293,26 @@ function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDelet
           Zones
         </p>
         {zones.map((zone) => (
-          <div key={zone.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+          <div key={zone.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: isMobile ? 8 : 6, padding: '4px 0' }}>
             <div style={{ width: 14, height: 14, borderRadius: 3, background: zone.color, flexShrink: 0 }} />
-            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', flex: 1 }}>{zone.label}</span>
+            <span style={{ fontSize: isMobile ? 13 : 12, color: 'rgba(255,255,255,0.6)', flex: 1, fontWeight: 500 }}>{zone.label}</span>
             <button
               onClick={() => onDeleteZone(zone.id)}
               style={{
                 background: 'rgba(231,76,60,0.12)',
                 border: '1px solid rgba(231,76,60,0.35)',
                 borderRadius: 6,
-                padding: '2px 6px',
+                padding: isMobile ? '8px 12px' : '2px 6px',
                 cursor: 'pointer',
                 color: '#E74C3C',
-                fontSize: 11,
+                fontSize: isMobile ? 12 : 11,
                 fontFamily: "'DM Sans',sans-serif",
+                minHeight: isMobile ? 36 : 'auto',
+                fontWeight: 500,
+                transition: 'all 0.15s ease-out',
               }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(231,76,60,0.25)' }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(231,76,60,0.12)' }}
             >
               Remove
             </button>
