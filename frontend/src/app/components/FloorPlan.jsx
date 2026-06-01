@@ -1,4 +1,4 @@
-import { useRef, useState, useCallback } from 'react'
+import { useRef, useState, useCallback, useEffect } from 'react'
 import { useApp, TABLE_DIMS, STATUS_COLORS, nanoid, handleApiError, apiMappers, TODAY, computeEndTime } from '../../App'
 import { api } from '../../apiClient'
 import {
@@ -187,7 +187,8 @@ const SPAWN_TYPES = [
   { type: 'cottage', label: 'Cottage', cap: 12 },
 ]
 
-function EditSidebar({ tables, onSpawn, onAddZone, zones }) {
+function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDeleteZone }) {
+  const sortedTables = [...tables].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
   return (
     <div style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
       <div>
@@ -240,12 +241,64 @@ function EditSidebar({ tables, onSpawn, onAddZone, zones }) {
             textTransform: 'uppercase',
           }}
         >
+          Placed Tables
+        </p>
+        {sortedTables.length === 0 && (
+          <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 6 }}>No tables yet.</p>
+        )}
+        {sortedTables.map((table) => (
+          <div key={table.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+            <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', flex: 1 }}>{table.label}</span>
+            <button
+              onClick={() => onDeleteTable(table.id)}
+              style={{
+                background: 'rgba(231,76,60,0.12)',
+                border: '1px solid rgba(231,76,60,0.35)',
+                borderRadius: 6,
+                padding: '2px 6px',
+                cursor: 'pointer',
+                color: '#E74C3C',
+                fontSize: 11,
+                fontFamily: "'DM Sans',sans-serif",
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+      <div>
+        <p
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'rgba(255,255,255,0.35)',
+            letterSpacing: 1,
+            marginBottom: 8,
+            textTransform: 'uppercase',
+          }}
+        >
           Zones
         </p>
         {zones.map((zone) => (
           <div key={zone.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
             <div style={{ width: 14, height: 14, borderRadius: 3, background: zone.color, flexShrink: 0 }} />
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', flex: 1 }}>{zone.label}</span>
+            <button
+              onClick={() => onDeleteZone(zone.id)}
+              style={{
+                background: 'rgba(231,76,60,0.12)',
+                border: '1px solid rgba(231,76,60,0.35)',
+                borderRadius: 6,
+                padding: '2px 6px',
+                cursor: 'pointer',
+                color: '#E74C3C',
+                fontSize: 11,
+                fontFamily: "'DM Sans',sans-serif",
+              }}
+            >
+              Remove
+            </button>
           </div>
         ))}
         <button
@@ -546,6 +599,7 @@ export function FloorPlan() {
   const { tables, zones } = state.layout
   const { editMode, selectedTableIds } = state.ui
   const canEdit = state.auth.role === 'manager'
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
   const [drag, setDrag] = useState(null)
   const [shakingIds, setShakingIds] = useState([])
   const [popup, setPopup] = useState(null)
@@ -553,6 +607,12 @@ export function FloorPlan() {
   const dirtyTableIds = useRef(new Set())
 
   const { mapTableFromApi, mapZoneFromApi, mapReservationFromApi } = apiMappers
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 900)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const patchTable = async (id, payload) => {
     const apiPayload = {
@@ -746,6 +806,39 @@ export function FloorPlan() {
     }
   }
 
+  const confirmDeleteTable = (tableId) => {
+    const table = tables.find((t) => t.id === tableId)
+    dispatch({
+      type: 'SHOW_CONFIRM',
+      payload: {
+        title: 'Remove Table',
+        message: `Remove ${table?.label ?? 'this table'}?`,
+        onConfirm: () => handleDeleteTable(tableId),
+      },
+    })
+  }
+
+  const handleDeleteZone = async (zoneId) => {
+    dispatch({ type: 'DELETE_ZONE', payload: zoneId })
+    try {
+      await api.delete(`/zones/${zoneId}/`)
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const confirmDeleteZone = (zoneId) => {
+    const zone = zones.find((z) => z.id === zoneId)
+    dispatch({
+      type: 'SHOW_CONFIRM',
+      payload: {
+        title: 'Remove Zone',
+        message: `Remove ${zone?.label ?? 'this zone'}?`,
+        onConfirm: () => handleDeleteZone(zoneId),
+      },
+    })
+  }
+
   const handleSaveLayout = async () => {
     const ids = Array.from(dirtyTableIds.current)
     dirtyTableIds.current.clear()
@@ -779,11 +872,13 @@ export function FloorPlan() {
   const popupTable = popup ? tables.find((t) => t.id === popup.tableId) : null
 
   return (
-    <div style={{ display: 'flex', height: '100%', position: 'relative', overflow: 'hidden' }}>
+    <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100%', position: 'relative', overflow: isMobile ? 'auto' : 'hidden' }}>
       <div
         ref={canvasRef}
         style={{
-          flex: 1,
+          flex: isMobile ? 'none' : 1,
+          height: isMobile ? '60vh' : '100%',
+          minHeight: isMobile ? 360 : 'auto',
           background: '#0A1628',
           backgroundImage:
             'linear-gradient(rgba(56,139,255,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(56,139,255,0.06) 1px,transparent 1px)',
@@ -791,6 +886,7 @@ export function FloorPlan() {
           position: 'relative',
           overflow: 'hidden',
           cursor: drag ? 'grabbing' : 'default',
+          borderBottom: isMobile ? '1px solid rgba(255,255,255,0.07)' : 'none',
         }}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -940,16 +1036,7 @@ export function FloorPlan() {
               <ToolBtn
                 icon={<Trash2 size={14} />}
                 label="Remove"
-                onClick={() =>
-                  dispatch({
-                    type: 'SHOW_CONFIRM',
-                    payload: {
-                      title: 'Remove Table',
-                      message: `Remove ${tables.find((t) => t.id === selectedTableIds[0])?.label}?`,
-                      onConfirm: () => handleDeleteTable(selectedTableIds[0]),
-                    },
-                  })
-                }
+                onClick={() => confirmDeleteTable(selectedTableIds[0])}
                 danger
               />
             )}
@@ -960,9 +1047,17 @@ export function FloorPlan() {
         )}
       </div>
 
-      <div style={{ width: 220, background: '#161618', borderLeft: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{
+        width: isMobile ? '100%' : 220,
+        background: '#161618',
+        borderLeft: isMobile ? 'none' : '1px solid rgba(255,255,255,0.07)',
+        borderTop: isMobile ? '1px solid rgba(255,255,255,0.07)' : 'none',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}>
         {editMode ? (
-          <EditSidebar tables={tables} onSpawn={handleSpawn} onAddZone={handleAddZone} zones={zones} />
+          <EditSidebar tables={tables} onSpawn={handleSpawn} onAddZone={handleAddZone} zones={zones} onDeleteTable={confirmDeleteTable} onDeleteZone={confirmDeleteZone} />
         ) : (
           <LiveSidebar tables={tables} reservations={state.reservations} />
         )}

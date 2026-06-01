@@ -27,7 +27,7 @@ export function TopNav() {
       </div>
 
       {/* Nav items */}
-      <div style={{ display: 'flex', alignItems: 'stretch', height: '100%', flex: 1 }}>
+      <div style={{ display: 'flex', alignItems: 'stretch', height: '100%', flex: 1, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         {NAV_ITEMS.filter((item) => item.roles.includes(state.auth.role ?? '')).map((item) => {
           const active = state.ui.activeModule === item.module
           return (
@@ -40,7 +40,7 @@ export function TopNav() {
                 color: active ? '#E8A045' : 'rgba(255,255,255,0.5)',
                 borderBottom: active ? '2px solid #E8A045' : '2px solid transparent',
                 fontSize: 14, fontWeight: active ? 500 : 300,
-                transition: 'all 0.15s ease-out', position: 'relative', fontFamily: "'DM Sans', sans-serif",
+                transition: 'all 0.15s ease-out', position: 'relative', fontFamily: "'DM Sans', sans-serif", flexShrink: 0,
               }}
             >
               {item.icon}
