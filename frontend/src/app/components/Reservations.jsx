@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { useApp, TODAY, toMinutes, handleApiError, apiMappers } from '../../App'
 import { api } from '../../apiClient'
 import { CalendarDays, Filter, UserCheck, XCircle, Edit2, ShoppingBag, AlertTriangle } from 'lucide-react'
@@ -79,7 +79,7 @@ function GanttChart({ reservations, tables }) {
   )
 }
 
-function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel }) {
+function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel, isMobile }) {
   const { state } = useApp()
   const tableLabels = res.tableIds.map(id => state.layout.tables.find(t => t.id === id)?.label ?? id).join(', ')
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes()
@@ -87,24 +87,24 @@ function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel })
   const isPast = res.date < TODAY || (res.date === TODAY && resMin < nowMin)
 
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 20px', borderBottom: '1px solid rgba(255,255,255,0.04)', transition: 'background 0.1s' }}
-      onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.02)')}
-      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}>
+    <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', alignItems: isMobile ? 'stretch' : 'center', gap: isMobile ? 8 : 10, padding: isMobile ? '12px 12px' : '10px 20px', borderBottom: '1px solid rgba(255,255,255,0.04)', transition: 'background 0.1s' }}
+      onMouseEnter={!isMobile ? e => (e.currentTarget.style.background = 'rgba(255,255,255,0.02)') : undefined}
+      onMouseLeave={!isMobile ? e => (e.currentTarget.style.background = 'transparent') : undefined}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2 }}>
-          <span style={{ fontSize: 14, fontWeight: 500, color: '#F0F0F0' }}>{res.guestName}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: isMobile ? 13 : 14, fontWeight: 500, color: '#F0F0F0' }}>{res.guestName}</span>
           <StatusBadge status={res.status} />
           {res.allergies.length > 0 && <AlertTriangle size={13} color="#E74C3C" />}
           {res.addOns.length > 0 && <span style={{ fontSize: 10, color: '#E8A045' }}>🎂</span>}
         </div>
-        <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'rgba(255,255,255,0.4)', fontWeight: 300 }}>
+        <div style={{ display: 'flex', gap: isMobile ? 6 : 12, fontSize: isMobile ? 11 : 12, color: 'rgba(255,255,255,0.4)', fontWeight: 300, flexWrap: 'wrap' }}>
           <span style={{ fontFamily: "'JetBrains Mono',monospace" }}>{tableLabels}</span>
           <span>{res.startTime} – {res.endTime}</span>
           <span>{res.partySize} guests</span>
           {res.allergies.length > 0 && <AllergyPills allergies={res.allergies} />}
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+      <div style={{ display: 'flex', gap: 4, flexShrink: 0, flexWrap: isMobile ? 'wrap' : 'nowrap', width: isMobile ? '100%' : 'auto' }}>
         {res.status === 'upcoming' && (
           <ActionBtn icon={<UserCheck size={13} />} label="Seat Now" onClick={onSeat} color="#2ECC71" />
         )}
@@ -138,9 +138,16 @@ export function Reservations() {
   const [filterDate, setFilterDate] = useState(TODAY)
   const [filterStatus, setFilterStatus] = useState('all')
   const [sortBy, setSortBy] = useState('time')
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
   const canCancel = state.auth.role === 'manager'
   const canCreate = state.auth.role === 'manager' || state.auth.role === 'waiter'
   const { mapReservationFromApi } = apiMappers
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 900)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   const filtered = useMemo(() => {
     let list = state.reservations.filter(r => r.date === filterDate)
@@ -214,10 +221,10 @@ export function Reservations() {
       </div>
 
       {/* Filters */}
-      <div style={{ padding: '10px 20px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0, flexWrap: 'wrap' }}>
-        <Filter size={14} color="rgba(255,255,255,0.3)" />
-        <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer' }} />
-        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 10px', color: 'rgba(255,255,255,0.7)', fontSize: 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer' }}>
+      <div style={{ padding: isMobile ? '10px 12px' : '10px 20px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0, flexWrap: 'wrap' }}>
+        {!isMobile && <Filter size={14} color="rgba(255,255,255,0.3)" />}
+        <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: '#F0F0F0', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 120 : 'auto', flex: isMobile ? 1 : 'none' }} />
+        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: 'rgba(255,255,255,0.7)', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 100 : 'auto', flex: isMobile ? 1 : 'none' }}>
           <option value="all">All Status</option>
           <option value="upcoming">Upcoming</option>
           <option value="seated">Seated</option>
@@ -225,16 +232,16 @@ export function Reservations() {
           <option value="cancelled">Cancelled</option>
           <option value="no-show">No-show</option>
         </select>
-        <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 10px', color: 'rgba(255,255,255,0.7)', fontSize: 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer' }}>
+        <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: 'rgba(255,255,255,0.7)', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 100 : 'auto', flex: isMobile ? 1 : 'none' }}>
           <option value="time">Sort: Time</option>
           <option value="name">Sort: Name</option>
         </select>
-        <span style={{ marginLeft: 'auto', fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>{filtered.length} reservations</span>
+        <span style={{ marginLeft: isMobile ? 0 : 'auto', fontSize: 11, color: 'rgba(255,255,255,0.3)', width: isMobile ? '100%' : 'auto', textAlign: isMobile ? 'center' : 'right' }}>{filtered.length} reservations</span>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {/* Gantt */}
-        {filterDate === TODAY && <GanttChart reservations={state.reservations} tables={state.layout.tables} />}
+        {filterDate === TODAY && !isMobile && <GanttChart reservations={state.reservations} tables={state.layout.tables} />}
 
         {/* List */}
         {filtered.length === 0 ? (
@@ -251,6 +258,7 @@ export function Reservations() {
               onEdit={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: { reservationId: res.id } } })}
               onOrder={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'order', data: { tableId: res.tableIds[0] } } })}
               canCancel={canCancel}
+              isMobile={isMobile}
             />
           ))
         )}

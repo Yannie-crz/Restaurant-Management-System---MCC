@@ -48,29 +48,29 @@ function OrderCard({ order, onAdvance }) {
   return (
     <div style={{
       background: '#161618', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 10, padding: 12,
-      marginBottom: 8, animation: 'slideIn 0.2s ease-out',
+      marginBottom: 8, animation: 'slideIn 0.2s ease-out', minWidth: 0
     }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 }}>
-        <div>
-          <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 14, fontWeight: 500, color: '#F0F0F0' }}>{table?.label ?? '?'}</span>
-          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginLeft: 6 }}>#{shortId}</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8, minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 14, fontWeight: 500, color: '#F0F0F0', display: 'block', wordBreak: 'break-word' }}>{table?.label ?? '?'}</span>
+          <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.3)', marginLeft: 0, display: 'block' }}>#{shortId}</span>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
-          {sentTime && <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', fontFamily: "'JetBrains Mono',monospace" }}>{sentTime}</span>}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, flexShrink: 0 }}>
+          {sentTime && <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', fontFamily: "'JetBrains Mono',monospace", whiteSpace: 'nowrap' }}>{sentTime}</span>}
           <ElapsedTime sentAt={order.sentAt} />
         </div>
       </div>
 
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', borderBottom: '1px solid rgba(255,255,255,0.07)', padding: '8px 0', marginBottom: 8 }}>
+      <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', borderBottom: '1px solid rgba(255,255,255,0.07)', padding: '8px 0', marginBottom: 8, minWidth: 0 }}>
         {order.items.map((item, i) => {
           const menuItem = state.menu.items.find(m => m.id === item.menuItemId)
           return (
-            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 300 }}>
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3, minWidth: 0, gap: 4 }}>
+              <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', fontWeight: 300, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {menuItem?.name ?? 'Unknown item'}
                 {item.notes && <span style={{ color: '#E8A045', fontSize: 10 }}> — {item.notes}</span>}
               </span>
-              <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>×{item.quantity}</span>
+              <span style={{ fontFamily: "'JetBrains Mono',monospace", fontSize: 12, color: 'rgba(255,255,255,0.4)', flexShrink: 0 }}>×{item.quantity}</span>
             </div>
           )
         })}
@@ -101,8 +101,15 @@ function OrderCard({ order, onAdvance }) {
 export function Kitchen() {
   const { state, dispatch } = useApp()
   const { mapOrderFromApi } = apiMappers
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
   const ordersRef = useRef(state.orders)
   const tablesRef = useRef(state.layout.tables)
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 900)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   useEffect(() => {
     ordersRef.current = state.orders
@@ -162,7 +169,7 @@ export function Kitchen() {
         <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', marginLeft: 4 }}>{activeOrders.length} active orders</span>
       </div>
 
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 0, overflow: 'hidden' }}>
+      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: isMobile ? 'repeat(auto-fit, minmax(250px, 1fr))' : 'repeat(4,1fr)', gap: 0, overflow: 'hidden' }}>
         {COLUMNS.map(col => {
             const orders = activeOrders.filter(o => o.status === col.status).sort((a, b) => (a.sentAt ?? '').localeCompare(b.sentAt ?? ''))
             return (
