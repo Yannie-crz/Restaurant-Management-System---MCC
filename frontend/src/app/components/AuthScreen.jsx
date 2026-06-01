@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useApp } from '../../App'
 import { login } from '../../apiClient'
 import { UtensilsCrossed } from 'lucide-react'
@@ -10,6 +10,41 @@ export function AuthScreen() {
   const [pin, setPin] = useState('')
   const [error, setError] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [isMobile, setIsMobile] = useState(false)
+  const pinInputRef = useRef(null)
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth <= 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent))
+    }
+    checkMobile()
+    window.addEventListener('resize', checkMobile)
+    return () => window.removeEventListener('resize', checkMobile)
+  }, [])
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (loading) return
+      const key = e.key
+      
+      if (key === 'Backspace') {
+        e.preventDefault()
+        handleBackspace()
+      } else if (key === 'Enter' && pin.length >= 4) {
+        e.preventDefault()
+        void submitPin(pin)
+      } else if (key === 'Escape') {
+        e.preventDefault()
+        handleClear()
+      } else if (/^\d$/.test(key)) {
+        e.preventDefault()
+        handleKey(key)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [pin, loading])
 
   const submitPin = async (value) => {
     setLoading(true)
@@ -61,8 +96,54 @@ export function AuthScreen() {
 
       <div style={{ textAlign: 'center', animation: 'fadeIn 0.2s ease-out' }}>
         <div style={{ marginBottom: 22 }}>
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: 300 }}>Enter your 4-digit PIN</p>
+          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: 300 }}>
+            Enter your 4-digit PIN
+          </p>
+          {!isMobile && <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: 12, marginTop: 4 }}>Use keyboard or keypad</p>}
         </div>
+
+        {!isMobile && (
+          <input
+            ref={pinInputRef}
+            type="password"
+            inputMode="numeric"
+            maxLength="4"
+            value={pin}
+            onChange={(e) => {
+              const val = e.target.value.replace(/\D/g, '')
+              setPin(val)
+              setError(false)
+              if (val.length === 4) {
+                setTimeout(() => {
+                  void submitPin(val)
+                }, 120)
+              }
+            }}
+            placeholder="••••"
+            autoFocus
+            disabled={loading}
+            style={{
+              width: '100%',
+              maxWidth: 200,
+              padding: '12px 16px',
+              marginBottom: 20,
+              background: '#161618',
+              border: `1px solid ${error ? '#E74C3C' : 'rgba(255,255,255,0.07)'}`,
+              borderRadius: 10,
+              fontSize: 24,
+              letterSpacing: 8,
+              color: '#F0F0F0',
+              textAlign: 'center',
+              fontFamily: "'JetBrains Mono', monospace",
+              transition: 'all 0.2s ease-out',
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && pin.length >= 4) {
+                void submitPin(pin)
+              }
+            }}
+          />
+        )}
 
         <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 20 }}>
           {[0, 1, 2, 3].map((i) => (
@@ -82,14 +163,16 @@ export function AuthScreen() {
 
         {error && <p style={{ color: '#E74C3C', fontSize: 13, marginBottom: 12 }}>Incorrect PIN. Try again.</p>}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, maxWidth: 240, margin: '0 auto' }}>
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-            <KeypadBtn key={d} label={d} onClick={() => handleKey(d)} color={ACCENT} disabled={loading} />
-          ))}
-          <KeypadBtn label="←" onClick={handleBackspace} color="rgba(255,255,255,0.3)" disabled={loading} />
-          <KeypadBtn label="0" onClick={() => handleKey('0')} color={ACCENT} disabled={loading} />
-          <KeypadBtn label="C" onClick={handleClear} color="rgba(255,255,255,0.3)" disabled={loading} />
-        </div>
+        {isMobile && (
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, maxWidth: 240, margin: '0 auto' }}>
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+              <KeypadBtn key={d} label={d} onClick={() => handleKey(d)} color={ACCENT} disabled={loading} />
+            ))}
+            <KeypadBtn label="←" onClick={handleBackspace} color="rgba(255,255,255,0.3)" disabled={loading} />
+            <KeypadBtn label="0" onClick={() => handleKey('0')} color={ACCENT} disabled={loading} />
+            <KeypadBtn label="C" onClick={handleClear} color="rgba(255,255,255,0.3)" disabled={loading} />
+          </div>
+        )}
         {loading && <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12, marginTop: 12 }}>Signing in…</p>}
       </div>
 
