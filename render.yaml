@@ -34,4 +34,11 @@ services:
       - key: CORS_ALLOWED_ORIGINS
         value: https://tableos-frontend.onrender.com
       - key: DATABASE_URL
-        value: postgresql://postgres:@mccoop0021@db.vijjtmosftxxqapjbyta.supabase.co:5432/postgres
+        fromDatabase:
+          name: tableos-db
+          property: connectionString
+
+databases:
+  - name: tableos-db
+    databaseName: tableos
+    plan: free
