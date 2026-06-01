@@ -6,8 +6,6 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 import csv
 from django.http import HttpResponse
 from rest_framework_simplejwt.tokens import RefreshToken
-from django.views.decorators.csrf import csrf_protect
-from django.utils.decorators import method_decorator
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
@@ -24,7 +22,6 @@ from .serializers import (
 from .permissions import IsManagerOrAbove, IsAdmin, IsWaiterOrAbove, role_group
 
 
-@method_decorator(csrf_protect, name='dispatch')
 class PINLoginView(views.APIView):
     permission_classes = [AllowAny]
     
