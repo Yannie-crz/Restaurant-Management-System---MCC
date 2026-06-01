@@ -798,16 +798,16 @@ export function FloorPlan() {
       } else if (zoneDrag.handle === 'ne') {
         newW = Math.max(60, SNAP_V(zoneDrag.origW + dx))
         newY = SNAP_V(Math.max(0, zoneDrag.origY + dy))
-        newH = Math.max(60, zoneDrag.origH - dy / GRID * GRID)
+        newH = Math.max(60, SNAP_V(zoneDrag.origH - dy))
       } else if (zoneDrag.handle === 'sw') {
         newX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
         newH = Math.max(60, SNAP_V(zoneDrag.origH + dy))
-        newW = Math.max(60, zoneDrag.origW - dx / GRID * GRID)
+        newW = Math.max(60, SNAP_V(zoneDrag.origW - dx))
       }
 
       dispatch({
         type: 'UPDATE_ZONE',
-        payload: { id: zoneDrag.zoneId, x: newX, y: newY, width: newW, height: newH },
+        payload: { id: zoneDrag.zoneId, x: Math.round(newX), y: Math.round(newY), width: Math.round(newW), height: Math.round(newH) },
       })
     },
     [zoneDrag, zones, dispatch],
@@ -820,10 +820,36 @@ export function FloorPlan() {
         canvasRef.current.style.touchAction = 'auto'
       }
       const zone = zones.find((z) => z.id === zoneDrag.zoneId)
-      if (zone) {
-        dirtyZoneIds.current.add(zone.id)
-        patchZone(zone.id, { x: zone.x, y: zone.y, width: zone.width, height: zone.height })
+      if (!zone) {
+        setZoneDrag(null)
+        return
       }
+
+      const dx = e.clientX - zoneDrag.startX
+      const dy = e.clientY - zoneDrag.startY
+      let finalX = zoneDrag.origX
+      let finalY = zoneDrag.origY
+      let finalW = zoneDrag.origW
+      let finalH = zoneDrag.origH
+
+      if (zoneDrag.handle === 'move') {
+        finalX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
+        finalY = SNAP_V(Math.max(0, zoneDrag.origY + dy))
+      } else if (zoneDrag.handle === 'se') {
+        finalW = Math.max(60, SNAP_V(zoneDrag.origW + dx))
+        finalH = Math.max(60, SNAP_V(zoneDrag.origH + dy))
+      } else if (zoneDrag.handle === 'ne') {
+        finalW = Math.max(60, SNAP_V(zoneDrag.origW + dx))
+        finalY = SNAP_V(Math.max(0, zoneDrag.origY + dy))
+        finalH = Math.max(60, SNAP_V(zoneDrag.origH - dy))
+      } else if (zoneDrag.handle === 'sw') {
+        finalX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
+        finalH = Math.max(60, SNAP_V(zoneDrag.origH + dy))
+        finalW = Math.max(60, SNAP_V(zoneDrag.origW - dx))
+      }
+
+      dirtyZoneIds.current.add(zone.id)
+      patchZone(zone.id, { x: Math.round(finalX), y: Math.round(finalY), width: Math.round(finalW), height: Math.round(finalH) })
       setZoneDrag(null)
     },
     [zoneDrag, zones, isMobile],
