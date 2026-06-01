@@ -1039,7 +1039,7 @@ export function FloorPlan() {
           />
         )}
 
-        {editMode && (
+        {editMode && (!isMobile || !state.ui.drawerOpen) && (
           <div
             style={{
               position: 'absolute',

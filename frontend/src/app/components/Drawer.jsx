@@ -484,11 +484,12 @@ function OrderPanel() {
 export function Drawer() {
   const { state, dispatch } = useApp()
   const open = !!state.ui.drawerOpen
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 900
 
   return (
     <>
       {open && <div onClick={() => dispatch({ type: 'CLOSE_DRAWER' })} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, backdropFilter: 'blur(2px)' }} />}
-      <div style={{ position: 'fixed', top: 56, right: 0, bottom: 0, width: 420, zIndex: 201, background: '#161618', borderLeft: '1px solid rgba(255,255,255,0.07)', transform: open ? 'translateX(0)' : 'translateX(100%)', transition: 'transform 0.2s ease-out', display: 'flex', flexDirection: 'column', boxShadow: open ? '-20px 0 60px rgba(0,0,0,0.4)' : 'none' }}>
+      <div style={{ position: 'fixed', top: isMobile ? '100%' : 56, right: 0, bottom: 0, left: isMobile ? 0 : 'auto', width: isMobile ? '100%' : 420, height: isMobile ? open ? '90vh' : 0 : 'auto', zIndex: 201, background: '#161618', borderLeft: isMobile ? 'none' : '1px solid rgba(255,255,255,0.07)', borderTop: isMobile ? '1px solid rgba(255,255,255,0.07)' : 'none', transform: isMobile ? (open ? 'translateY(-100%)' : 'translateY(0)') : (open ? 'translateX(0)' : 'translateX(100%)'), transition: 'transform 0.2s ease-out', display: 'flex', flexDirection: 'column', boxShadow: open ? (isMobile ? '0 -20px 60px rgba(0,0,0,0.4)' : '-20px 0 60px rgba(0,0,0,0.4)') : 'none', borderRadius: isMobile ? '20px 20px 0 0' : 'none', overflow: 'hidden' }}>
         <button onClick={() => dispatch({ type: 'CLOSE_DRAWER' })} style={{ position: 'absolute', top: 14, right: 14, background: 'rgba(255,255,255,0.06)', border: 'none', borderRadius: 6, width: 28, height: 28, cursor: 'pointer', color: 'rgba(255,255,255,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1 }}><X size={14} /></button>
         {open && state.ui.drawerOpen === 'reservation' && <ReservationDrawer />}
         {open && state.ui.drawerOpen === 'order' && <OrderPanel />}
