@@ -26,7 +26,7 @@ def user_role_level(user):
 
 class IsWaiterOrAbove(BasePermission):
     def has_permission(self, request, view):
-        return user_role_level(request.user) >= 2
+        return user_role_level(request.user) >= 1
 
 
 class IsManagerOrAbove(BasePermission):
@@ -36,4 +36,4 @@ class IsManagerOrAbove(BasePermission):
 
 class IsAdmin(BasePermission):
     def has_permission(self, request, view):
-        return user_role_level(request.user) >= 2
+        return user_role_level(request.user) == 2

@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.validators import RegexValidator
 
 
 class UserProfile(models.Model):
@@ -8,8 +9,16 @@ class UserProfile(models.Model):
         ("waiter", "Waiter/Kitchen"),
     ]
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
-    pin = models.CharField(max_length=10, unique=True, null=True, blank=True)
+    pin = models.CharField(
+        max_length=10,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[RegexValidator(r'^\d{4,6}$', 'PIN must be 4-6 digits')]
+    )
     role = models.CharField(max_length=20, choices=ROLES)
+    failed_login_attempts = models.IntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.user.username} ({self.role})"

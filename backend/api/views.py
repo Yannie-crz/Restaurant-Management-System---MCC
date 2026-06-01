@@ -6,6 +6,10 @@ from rest_framework.permissions import IsAuthenticated, AllowAny
 import csv
 from django.http import HttpResponse
 from rest_framework_simplejwt.tokens import RefreshToken
+from django.views.decorators.csrf import csrf_protect
+from django.utils.decorators import method_decorator
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
 
 from .models import Zone, Table, Category, MenuItem, Reservation, Order, RestaurantMeta, UserProfile
 from .serializers import (
@@ -20,6 +24,7 @@ from .serializers import (
 from .permissions import IsManagerOrAbove, IsAdmin, IsWaiterOrAbove, role_group
 
 
+@method_decorator(csrf_protect, name='dispatch')
 class PINLoginView(views.APIView):
     permission_classes = [AllowAny]
     
@@ -30,6 +35,7 @@ class PINLoginView(views.APIView):
                 {"detail": "Invalid PIN"},
                 status=status.HTTP_401_UNAUTHORIZED
             )
+        
         try:
             profile = UserProfile.objects.select_related("user").get(pin=pin)
         except UserProfile.DoesNotExist:
@@ -37,6 +43,20 @@ class PINLoginView(views.APIView):
                 {"detail": "Invalid PIN"},
                 status=status.HTTP_401_UNAUTHORIZED
             )
+        
+        # Check if account is locked
+        if profile.locked_until and timezone.now() < profile.locked_until:
+            remaining = (profile.locked_until - timezone.now()).seconds
+            return Response(
+                {"detail": f"Account locked. Try again in {remaining} seconds"},
+                status=status.HTTP_429_TOO_MANY_REQUESTS
+            )
+        
+        # Reset on successful login
+        profile.failed_login_attempts = 0
+        profile.locked_until = None
+        profile.save()
+        
         user = profile.user
         role_name = role_group(profile.role)
         
@@ -89,6 +109,22 @@ class TableViewSet(viewsets.ModelViewSet):
         if self.action in ["create", "update", "partial_update"]:
             return [IsManagerOrAbove()]
         return [IsAuthenticated()]
+
+    def perform_destroy(self, instance):
+        # Check for active orders
+        active_orders = Order.objects.filter(
+            table=instance,
+            status__in=['open', 'sent', 'preparing', 'ready']
+        )
+        # Check for active reservations
+        active_reservations = instance.reservations.filter(status__in=['upcoming', 'seated'])
+        
+        if active_orders.exists():
+            raise ValidationError("Cannot delete table with active orders")
+        if active_reservations.exists():
+            raise ValidationError("Cannot delete table with active reservations")
+        
+        instance.delete()
 
     @action(detail=True, methods=["post"], permission_classes=[IsManagerOrAbove])
     def clear(self, request, pk=None):
@@ -151,6 +187,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
 
+    @transaction.atomic
     @action(detail=True, methods=["post"])
     def seat(self, request, pk=None):
         reservation = self.get_object()
@@ -159,6 +196,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation.tables.update(status="occupied")
         return Response(ReservationSerializer(reservation).data)
 
+    @transaction.atomic
     @action(detail=True, methods=["post"])
     def no_show(self, request, pk=None):
         reservation = self.get_object()
@@ -184,6 +222,10 @@ class ReservationViewSet(viewsets.ModelViewSet):
             ["ID", "Guest", "Phone", "Party", "Tables", "Date", "Start", "End", "Status", "Allergies", "Notes"]
         )
         for r in qs:
+            # Safely escape JSON fields to prevent CSV injection
+            allergies_str = '; '.join(r.allergies) if r.allergies else ''
+            special_requests = (r.special_requests or '').replace('\n', ' ').replace(',', ';')
+            
             writer.writerow(
                 [
                     r.id,
@@ -195,8 +237,8 @@ class ReservationViewSet(viewsets.ModelViewSet):
                     r.start_time,
                     r.end_time,
                     r.status,
-                    ",".join(r.allergies),
-                    r.special_requests,
+                    allergies_str,
+                    special_requests,
                 ]
             )
         return response

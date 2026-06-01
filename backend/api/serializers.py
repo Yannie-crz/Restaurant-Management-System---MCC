@@ -57,6 +57,11 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class MenuItemSerializer(serializers.ModelSerializer):
+    def validate_price(self, value):
+        if value < 0:
+            raise serializers.ValidationError("Price cannot be negative")
+        return value
+
     class Meta:
         model = MenuItem
         fields = [
@@ -93,6 +98,11 @@ class ReservationSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["created_at"]
+
+    def validate_party_size(self, value):
+        if value < 1 or value > 999:
+            raise serializers.ValidationError("Party size must be between 1 and 999")
+        return value
 
     def validate(self, data):
         table_ids = [t.id for t in data.get("tables", [])]
