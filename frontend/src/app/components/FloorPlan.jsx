@@ -619,10 +619,12 @@ export function FloorPlan() {
   const canEdit = state.auth.role === 'manager'
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
   const [drag, setDrag] = useState(null)
+  const [zoneDrag, setZoneDrag] = useState(null)
   const [shakingIds, setShakingIds] = useState([])
   const [popup, setPopup] = useState(null)
   const canvasRef = useRef(null)
   const dirtyTableIds = useRef(new Set())
+  const dirtyZoneIds = useRef(new Set())
 
   const { mapTableFromApi, mapZoneFromApi, mapReservationFromApi } = apiMappers
 
@@ -652,6 +654,9 @@ export function FloorPlan() {
       if (!editMode) return
       e.preventDefault()
       e.stopPropagation()
+      if (isMobile) {
+        canvasRef.current.style.touchAction = 'none'
+      }
       const rect = canvasRef.current.getBoundingClientRect()
       setDrag({
         tableId: table.id,
@@ -662,7 +667,7 @@ export function FloorPlan() {
       })
       canvasRef.current.setPointerCapture(e.pointerId)
     },
-    [editMode],
+    [editMode, isMobile],
   )
 
   const handlePointerMove = useCallback(
@@ -677,6 +682,9 @@ export function FloorPlan() {
   const handlePointerUp = useCallback(
     (e) => {
       if (!drag) return
+      if (isMobile) {
+        canvasRef.current.style.touchAction = 'auto'
+      }
       const rect = canvasRef.current.getBoundingClientRect()
       const rawX = e.clientX - rect.left - drag.offX
       const rawY = e.clientY - rect.top - drag.offY
@@ -700,7 +708,7 @@ export function FloorPlan() {
       }
       setDrag(null)
     },
-    [drag, tables, dispatch],
+    [drag, tables, dispatch, isMobile],
   )
 
   const handleSpawn = async (type, cap) => {
@@ -734,6 +742,92 @@ export function FloorPlan() {
       handleApiError(dispatch, err)
     }
   }
+
+  const patchZone = async (id, payload) => {
+    try {
+      await api.patch(`/zones/${id}/`, payload)
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
+  const handleZonePointerDown = useCallback(
+    (e, zoneId, handle) => {
+      if (!editMode) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (isMobile) {
+        canvasRef.current.style.touchAction = 'none'
+      }
+      const zone = zones.find((z) => z.id === zoneId)
+      if (!zone) return
+      const rect = canvasRef.current.getBoundingClientRect()
+      setZoneDrag({
+        zoneId,
+        handle,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: zone.x,
+        origY: zone.y,
+        origW: zone.width,
+        origH: zone.height,
+      })
+      canvasRef.current.setPointerCapture(e.pointerId)
+    },
+    [editMode, zones, isMobile],
+  )
+
+  const handleZoneMove = useCallback(
+    (e) => {
+      if (!zoneDrag) return
+      const zone = zones.find((z) => z.id === zoneDrag.zoneId)
+      if (!zone) return
+      const dx = e.clientX - zoneDrag.startX
+      const dy = e.clientY - zoneDrag.startY
+      let newX = zoneDrag.origX
+      let newY = zoneDrag.origY
+      let newW = zoneDrag.origW
+      let newH = zoneDrag.origH
+
+      if (zoneDrag.handle === 'move') {
+        newX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
+        newY = SNAP_V(Math.max(0, zoneDrag.origY + dy))
+      } else if (zoneDrag.handle === 'se') {
+        newW = Math.max(60, SNAP_V(zoneDrag.origW + dx))
+        newH = Math.max(60, SNAP_V(zoneDrag.origH + dy))
+      } else if (zoneDrag.handle === 'ne') {
+        newW = Math.max(60, SNAP_V(zoneDrag.origW + dx))
+        newY = SNAP_V(Math.max(0, zoneDrag.origY + dy))
+        newH = Math.max(60, zoneDrag.origH - dy / GRID * GRID)
+      } else if (zoneDrag.handle === 'sw') {
+        newX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
+        newH = Math.max(60, SNAP_V(zoneDrag.origH + dy))
+        newW = Math.max(60, zoneDrag.origW - dx / GRID * GRID)
+      }
+
+      dispatch({
+        type: 'UPDATE_ZONE',
+        payload: { id: zoneDrag.zoneId, x: newX, y: newY, width: newW, height: newH },
+      })
+    },
+    [zoneDrag, zones, dispatch],
+  )
+
+  const handleZoneUp = useCallback(
+    (e) => {
+      if (!zoneDrag) return
+      if (isMobile) {
+        canvasRef.current.style.touchAction = 'auto'
+      }
+      const zone = zones.find((z) => z.id === zoneDrag.zoneId)
+      if (zone) {
+        dirtyZoneIds.current.add(zone.id)
+        patchZone(zone.id, { x: zone.x, y: zone.y, width: zone.width, height: zone.height })
+      }
+      setZoneDrag(null)
+    },
+    [zoneDrag, zones, isMobile],
+  )
 
   const handleToggleBlock = async (table, status) => {
     dispatch({ type: 'SET_TABLE_STATUS', payload: { id: table.id, status } })
@@ -950,9 +1044,16 @@ export function FloorPlan() {
           overflow: isMobile ? 'auto' : 'hidden',
           cursor: drag ? 'grabbing' : 'default',
           borderBottom: isMobile ? '1px solid rgba(255,255,255,0.07)' : 'none',
+          touchAction: 'auto',
         }}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerMove={(e) => {
+          handlePointerMove(e)
+          handleZoneMove(e)
+        }}
+        onPointerUp={(e) => {
+          handlePointerUp(e)
+          handleZoneUp(e)
+        }}
         onClick={() => {
           setPopup(null)
           dispatch({ type: 'CLEAR_SELECTION' })
@@ -970,12 +1071,63 @@ export function FloorPlan() {
               background: zone.color + '20',
               border: `1px dashed ${zone.color}55`,
               borderRadius: 8,
-              pointerEvents: 'none',
+              pointerEvents: editMode ? 'auto' : 'none',
+              cursor: editMode ? 'move' : 'default',
             }}
+            onPointerDown={(e) => handleZonePointerDown(e, zone.id, 'move')}
           >
-            <span style={{ position: 'absolute', top: 5, left: 8, fontSize: 11, fontWeight: 300, color: zone.color + 'BB' }}>
+            <span style={{ position: 'absolute', top: 5, left: 8, fontSize: 11, fontWeight: 300, color: zone.color + 'BB', pointerEvents: 'none' }}>
               {zone.label}
             </span>
+            {editMode && (
+              <>
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: -4,
+                    right: -4,
+                    width: 12,
+                    height: 12,
+                    background: zone.color,
+                    border: '2px solid #0A1628',
+                    borderRadius: '50%',
+                    cursor: 'nwse-resize',
+                    zIndex: 10,
+                  }}
+                  onPointerDown={(e) => handleZonePointerDown(e, zone.id, 'se')}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: -4,
+                    right: -4,
+                    width: 12,
+                    height: 12,
+                    background: zone.color,
+                    border: '2px solid #0A1628',
+                    borderRadius: '50%',
+                    cursor: 'nesw-resize',
+                    zIndex: 10,
+                  }}
+                  onPointerDown={(e) => handleZonePointerDown(e, zone.id, 'ne')}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    bottom: -4,
+                    left: -4,
+                    width: 12,
+                    height: 12,
+                    background: zone.color,
+                    border: '2px solid #0A1628',
+                    borderRadius: '50%',
+                    cursor: 'nesw-resize',
+                    zIndex: 10,
+                  }}
+                  onPointerDown={(e) => handleZonePointerDown(e, zone.id, 'sw')}
+                />
+              </>
+            )}
           </div>
         ))}
         <GroupConnectors tables={tables} />
@@ -1042,8 +1194,8 @@ export function FloorPlan() {
         {editMode && (!isMobile || !state.ui.drawerOpen) && (
           <div
             style={{
-              position: 'absolute',
-              bottom: 16,
+              position: 'fixed',
+              bottom: isMobile ? 90 : 56,
               left: '50%',
               transform: 'translateX(-50%)',
               display: 'flex',
@@ -1053,6 +1205,8 @@ export function FloorPlan() {
               borderRadius: 10,
               padding: '8px 10px',
               alignItems: 'center',
+              zIndex: 300,
+              pointerEvents: 'auto',
             }}
           >
             <ToolBtn icon={<Undo2 size={14} />} label="Undo" onClick={() => dispatch({ type: 'UNDO' })} disabled={state.layout.historyIndex <= 0} />
