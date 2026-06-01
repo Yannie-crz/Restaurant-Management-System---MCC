@@ -891,6 +891,51 @@ export function FloorPlan() {
 
   return (
     <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', height: '100%', position: 'relative', overflow: isMobile ? 'auto' : 'hidden' }}>
+      {/* Fixed Toolbar for Live Ops / Edit Layout */}
+      {canEdit && (
+        <div style={{ 
+          position: 'fixed', 
+          top: isMobile ? 64 : 56, 
+          left: isMobile ? 12 : 26, 
+          zIndex: 100,
+          display: 'flex', 
+          background: '#161618', 
+          borderRadius: 8, 
+          border: '1px solid rgba(255,255,255,0.1)', 
+          overflow: 'hidden',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.3)'
+        }}>
+          {[
+            { active: !editMode, label: 'Live Ops', icon: <Eye size={13} />, toggle: editMode },
+            { active: editMode, label: 'Edit Layout', icon: <Pencil size={13} />, toggle: !editMode },
+          ].map((b) => (
+            <button
+              key={b.label}
+              onClick={() => {
+                if (b.toggle) dispatch({ type: 'TOGGLE_EDIT_MODE' })
+              }}
+              style={{
+                padding: '7px 14px',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 500,
+                fontFamily: "'DM Sans',sans-serif",
+                display: 'flex',
+                alignItems: 'center',
+                gap: 5,
+                background: b.active ? '#E8A045' : 'transparent',
+                color: b.active ? '#0D0D0F' : 'rgba(255,255,255,0.45)',
+                transition: 'all 0.1s'
+              }}
+            >
+              {b.icon}
+              {b.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div
         ref={canvasRef}
         style={{
@@ -994,37 +1039,6 @@ export function FloorPlan() {
           />
         )}
 
-        {canEdit && (
-          <div style={{ position: 'absolute', top: 12, left: 12, display: 'flex', background: '#161618', borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-            {[
-              { active: !editMode, label: 'Live Ops', icon: <Eye size={13} />, toggle: editMode },
-              { active: editMode, label: 'Edit Layout', icon: <Pencil size={13} />, toggle: !editMode },
-            ].map((b) => (
-              <button
-                key={b.label}
-                onClick={() => {
-                  if (b.toggle) dispatch({ type: 'TOGGLE_EDIT_MODE' })
-                }}
-                style={{
-                  padding: '7px 14px',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  fontWeight: 500,
-                  fontFamily: "'DM Sans',sans-serif",
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 5,
-                  background: b.active ? '#E8A045' : 'transparent',
-                  color: b.active ? '#0D0D0F' : 'rgba(255,255,255,0.45)',
-                }}
-              >
-                {b.icon}
-                {b.label}
-              </button>
-            ))}
-          </div>
-        )}
         {editMode && (
           <div
             style={{
