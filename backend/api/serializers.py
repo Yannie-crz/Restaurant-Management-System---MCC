@@ -147,4 +147,4 @@ class OrderSerializer(serializers.ModelSerializer):
             "sent_at",
             "served_at",
         ]
-        read_only_fields = ["created_at"]
+        read_only_fields = ["created_at", "sent_at", "served_at", "snapshot_prices"]

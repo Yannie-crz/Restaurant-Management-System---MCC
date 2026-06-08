@@ -21,16 +21,139 @@ import {
 const GRID = 40
 const SNAP_V = (v) => Math.round(v / GRID) * GRID
 
-function getTableStyle(type) {
-  if (type === 'round2' || type === 'round4') return { borderRadius: '50%' }
-  if (type === 'cottage') return { borderRadius: 16, borderStyle: 'double', borderWidth: 4 }
-  return { borderRadius: 8 }
+function TableSVG({ table, selected }) {
+  const { type, status, label, capacity, groupId } = table
+  const color = STATUS_COLORS[status]
+  const bc = selected ? '#3B8BD4' : color
+  const tf = `${bc}1E`
+  const { w, h } = TABLE_DIMS[type]
+
+  // Chair: contact point at (x,y), back extends away at rot=0 (negative y)
+  const ch = (x, y, r, key) => (
+    <g key={key} transform={`translate(${x},${y}) rotate(${r})`}>
+      <rect x={-8.5} y={-14} width={17} height={4.5} rx={2} fill={bc} opacity={0.9}/>
+      <rect x={-8.5} y={-9} width={17} height={9} rx={3} fill={bc} opacity={0.72}/>
+      <rect x={-6} y={-7.5} width={12} height={6.5} rx={2} fill="rgba(255,255,255,0.18)"/>
+    </g>
+  )
+
+  const surface = (tx, ty, tw, th, rx = 5) => (
+    <g>
+      <rect x={tx} y={ty} width={tw} height={th} rx={rx} fill={tf} stroke={bc} strokeWidth={2}/>
+      <rect x={tx+4} y={ty+4} width={tw-8} height={th*0.32} rx={rx-2} fill="rgba(255,255,255,0.07)"/>
+      <rect x={tx+3} y={ty+3} width={tw-6} height={th-6} rx={rx-1} fill="none" stroke={bc} strokeWidth={0.5} opacity={0.3}/>
+    </g>
+  )
+
+  const lbl = (tx, ty, tw, th, sz = 12) => (
+    <g>
+      <text x={tx+tw/2} y={ty+th/2+0.5} textAnchor="middle" dominantBaseline="middle"
+        fontSize={sz} fontWeight={700} fill="#F0F0F0" fontFamily="JetBrains Mono, monospace">{label}</text>
+      <text x={tx+tw-6} y={ty+th-5} textAnchor="end" dominantBaseline="auto"
+        fontSize={7} fill="rgba(255,255,255,0.45)" fontFamily="JetBrains Mono, monospace">{capacity}</text>
+    </g>
+  )
+
+  const dot = (x, y) => groupId ? <circle cx={x} cy={y} r={4} fill={bc}/> : null
+
+  switch (type) {
+    case 'round2': {
+      const [cx, cy, r] = [w/2, h/2, 18]
+      return (
+        <svg width={w} height={h} style={{display:'block'}}>
+          {ch(cx, cy-r, 0, 'a')}
+          <circle cx={cx} cy={cy} r={r} fill={tf} stroke={bc} strokeWidth={2}/>
+          <circle cx={cx} cy={cy} r={r*0.62} fill="rgba(255,255,255,0.07)"/>
+          <circle cx={cx} cy={cy} r={r-3} fill="none" stroke={bc} strokeWidth={0.4} opacity={0.3}/>
+          {ch(cx, cy+r, 180, 'b')}
+          <text x={cx} y={cy+1} textAnchor="middle" dominantBaseline="middle" fontSize={10} fontWeight={700} fill="#F0F0F0" fontFamily="JetBrains Mono, monospace">{label}</text>
+          {dot(7, 7)}
+        </svg>
+      )
+    }
+    case 'round4': {
+      const [cx, cy, r] = [w/2, h/2, 25]
+      return (
+        <svg width={w} height={h} style={{display:'block'}}>
+          {ch(cx, cy-r, 0, 'a')}
+          {ch(cx-r, cy, -90, 'c')}
+          <circle cx={cx} cy={cy} r={r} fill={tf} stroke={bc} strokeWidth={2}/>
+          <circle cx={cx} cy={cy} r={r*0.6} fill="rgba(255,255,255,0.07)"/>
+          <circle cx={cx} cy={cy} r={r-3} fill="none" stroke={bc} strokeWidth={0.4} opacity={0.3}/>
+          {ch(cx+r, cy, 90, 'd')}
+          {ch(cx, cy+r, 180, 'b')}
+          <text x={cx} y={cy+1} textAnchor="middle" dominantBaseline="middle" fontSize={11} fontWeight={700} fill="#F0F0F0" fontFamily="JetBrains Mono, monospace">{label}</text>
+          {dot(9, 9)}
+        </svg>
+      )
+    }
+    case 'rect4': {
+      const [tx, ty, tw, th] = [8, 15, 104, 50]
+      const cxs = [tx+tw*0.25, tx+tw*0.75]
+      return (
+        <svg width={w} height={h} style={{display:'block'}}>
+          {cxs.map((x, i) => ch(x, ty, 0, `t${i}`))}
+          {surface(tx, ty, tw, th)}
+          {lbl(tx, ty, tw, th)}
+          {cxs.map((x, i) => ch(x, ty+th, 180, `b${i}`))}
+          {dot(tx+7, ty+7)}
+        </svg>
+      )
+    }
+    case 'rect8': {
+      const [tx, ty, tw, th] = [8, 15, 164, 50]
+      const cxs = [1,3,5,7].map(n => tx + n*tw/8)
+      return (
+        <svg width={w} height={h} style={{display:'block'}}>
+          {cxs.map((x, i) => ch(x, ty, 0, `t${i}`))}
+          {surface(tx, ty, tw, th)}
+          {lbl(tx, ty, tw, th)}
+          {cxs.map((x, i) => ch(x, ty+th, 180, `b${i}`))}
+          {dot(tx+7, ty+7)}
+        </svg>
+      )
+    }
+    case 'banquet12': {
+      const [tx, ty, tw, th] = [8, 15, 264, 50]
+      const cxs = [1,3,5,7,9,11].map(n => tx + n*tw/12)
+      return (
+        <svg width={w} height={h} style={{display:'block'}}>
+          {cxs.map((x, i) => ch(x, ty, 0, `t${i}`))}
+          {surface(tx, ty, tw, th)}
+          {lbl(tx, ty, tw, th)}
+          {cxs.map((x, i) => ch(x, ty+th, 180, `b${i}`))}
+          {dot(tx+7, ty+7)}
+        </svg>
+      )
+    }
+    case 'cottage': {
+      const [tx, ty, tw, th] = [16, 16, 168, 128]
+      const tcxs = [tx+tw/6, tx+tw/2, tx+tw*5/6]
+      const lcys = [ty+th/3, ty+th*2/3]
+      return (
+        <svg width={w} height={h} style={{display:'block'}}>
+          {tcxs.map((x, i) => ch(x, ty, 0, `t${i}`))}
+          {lcys.map((y, i) => ch(tx, y, -90, `l${i}`))}
+          <g>
+            <rect x={tx} y={ty} width={tw} height={th} rx={8} fill={tf} stroke={bc} strokeWidth={2.5}/>
+            <rect x={tx+3} y={ty+3} width={tw-6} height={th-6} rx={6} fill="none" stroke={bc} strokeWidth={1.2} opacity={0.45}/>
+            <rect x={tx+6} y={ty+6} width={tw-12} height={th*0.3} rx={4} fill="rgba(255,255,255,0.07)"/>
+          </g>
+          {lbl(tx, ty, tw, th, 13)}
+          {lcys.map((y, i) => ch(tx+tw, y, 90, `r${i}`))}
+          {tcxs.map((x, i) => ch(x, ty+th, 180, `bo${i}`))}
+          {dot(tx+9, ty+9)}
+        </svg>
+      )
+    }
+    default:
+      return null
+  }
 }
 
 function TableCard({ table, dragging, selected, shaking, editMode, onPointerDown, onClickLive }) {
   const dim = TABLE_DIMS[table.type]
-  const color = STATUS_COLORS[table.status]
-  const border = selected ? '#3B8BD4' : color
+  const bc = selected ? '#3B8BD4' : STATUS_COLORS[table.status]
   return (
     <div
       onPointerDown={editMode ? onPointerDown : undefined}
@@ -41,61 +164,16 @@ function TableCard({ table, dragging, selected, shaking, editMode, onPointerDown
         top: table.y,
         width: dim.w,
         height: dim.h,
-        border: `3px solid ${border}`,
-        boxShadow: `0 0 12px ${border}30`,
-        background: selected ? 'rgba(59,139,212,0.12)' : `${color}12`,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexDirection: 'column',
         cursor: editMode ? 'grab' : 'pointer',
         userSelect: 'none',
-        transition: dragging ? 'none' : 'border-color 0.15s ease-out, background 0.15s ease-out',
+        transition: dragging ? 'none' : 'opacity 0.15s, filter 0.15s',
         opacity: dragging ? 0.35 : 1,
         animation: shaking ? 'shake 0.4s ease-out' : undefined,
         zIndex: selected ? 5 : 2,
-        ...getTableStyle(table.type),
+        filter: `drop-shadow(0 0 ${selected ? 8 : 4}px ${bc}${selected ? 'AA' : '44'})`,
       }}
     >
-      <span
-        style={{
-          fontFamily: "'JetBrains Mono',monospace",
-          fontSize: table.type === 'round2' ? 11 : 14,
-          fontWeight: 500,
-          color: '#F0F0F0',
-          lineHeight: 1,
-        }}
-      >
-        {table.label}
-      </span>
-      <div
-        style={{
-          position: 'absolute',
-          bottom: table.type === 'round2' || table.type === 'round4' ? 8 : 3,
-          right: table.type === 'round2' || table.type === 'round4' ? 8 : 3,
-          background: 'rgba(0,0,0,0.6)',
-          borderRadius: 4,
-          padding: '1px 4px',
-          fontSize: 9,
-          color: 'rgba(255,255,255,0.6)',
-          fontFamily: "'JetBrains Mono',monospace",
-        }}
-      >
-        {table.capacity}
-      </div>
-      {table.groupId && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 4,
-            left: 4,
-            width: 6,
-            height: 6,
-            borderRadius: '50%',
-            background: '#3B8BD4',
-          }}
-        />
-      )}
+      <TableSVG table={table} selected={selected} />
     </div>
   )
 }
@@ -695,7 +773,7 @@ export function FloorPlan() {
       const collision = tables.find((o) => {
         if (o.id === drag.tableId) return false
         const od = TABLE_DIMS[o.type]
-        const p = 8
+        const p = 0
         return snX - p < o.x + od.w + p && snX + dim.w + p > o.x - p && snY - p < o.y + od.h + p && snY + dim.h + p > o.y - p
       })
       if (collision) {
@@ -803,6 +881,11 @@ export function FloorPlan() {
         newX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
         newH = Math.max(60, SNAP_V(zoneDrag.origH + dy))
         newW = Math.max(60, SNAP_V(zoneDrag.origW - dx))
+      } else if (zoneDrag.handle === 'nw') {
+        newX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
+        newY = SNAP_V(Math.max(0, zoneDrag.origY + dy))
+        newW = Math.max(60, SNAP_V(zoneDrag.origW - dx))
+        newH = Math.max(60, SNAP_V(zoneDrag.origH - dy))
       }
 
       dispatch({
@@ -846,6 +929,11 @@ export function FloorPlan() {
         finalX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
         finalH = Math.max(60, SNAP_V(zoneDrag.origH + dy))
         finalW = Math.max(60, SNAP_V(zoneDrag.origW - dx))
+      } else if (zoneDrag.handle === 'nw') {
+        finalX = SNAP_V(Math.max(0, zoneDrag.origX + dx))
+        finalY = SNAP_V(Math.max(0, zoneDrag.origY + dy))
+        finalW = Math.max(60, SNAP_V(zoneDrag.origW - dx))
+        finalH = Math.max(60, SNAP_V(zoneDrag.origH - dy))
       }
 
       dirtyZoneIds.current.add(zone.id)
@@ -899,7 +987,7 @@ export function FloorPlan() {
 
   const handleCancelReservation = async (res, table) => {
     try {
-      await api.patch(`/reservations/${res.id}/`, { status: 'cancelled', cancel_reason: 'other' })
+      await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: 'other' })
       dispatch({ type: 'UPDATE_RESERVATION', payload: { id: res.id, status: 'cancelled', cancelReason: 'other' } })
       dispatch({ type: 'SET_TABLE_STATUS', payload: { id: table.id, status: 'available' } })
       dispatch({ type: 'SHOW_TOAST', payload: { message: 'Reservation cancelled', type: 'warning' } })
@@ -935,10 +1023,10 @@ export function FloorPlan() {
   }
 
   const handleDeleteTable = async (tableId) => {
-    dispatch({ type: 'DELETE_TABLE', payload: tableId })
     dispatch({ type: 'CLEAR_SELECTION' })
     try {
       await api.delete(`/tables/${tableId}/`)
+      dispatch({ type: 'DELETE_TABLE', payload: tableId })
     } catch (err) {
       handleApiError(dispatch, err)
     }
@@ -957,9 +1045,9 @@ export function FloorPlan() {
   }
 
   const handleDeleteZone = async (zoneId) => {
-    dispatch({ type: 'DELETE_ZONE', payload: zoneId })
     try {
       await api.delete(`/zones/${zoneId}/`)
+      dispatch({ type: 'DELETE_ZONE', payload: zoneId })
     } catch (err) {
       handleApiError(dispatch, err)
     }
@@ -1151,6 +1239,21 @@ export function FloorPlan() {
                     zIndex: 10,
                   }}
                   onPointerDown={(e) => handleZonePointerDown(e, zone.id, 'sw')}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: -4,
+                    left: -4,
+                    width: 12,
+                    height: 12,
+                    background: zone.color,
+                    border: '2px solid #0A1628',
+                    borderRadius: '50%',
+                    cursor: 'nwse-resize',
+                    zIndex: 10,
+                  }}
+                  onPointerDown={(e) => handleZonePointerDown(e, zone.id, 'nw')}
                 />
               </>
             )}

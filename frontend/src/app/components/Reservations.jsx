@@ -23,15 +23,17 @@ function AllergyPills({ allergies }) {
   </span>
 }
 
-function GanttChart({ reservations, tables }) {
-  const OPEN = 10 * 60 // 10:00
-  const CLOSE = 23 * 60 // 23:00
-  const TOTAL = CLOSE - OPEN
+function GanttChart({ reservations, tables, openTime, closeTime }) {
+  const OPEN = (parseInt(openTime?.split(':')[0] ?? 10)) * 60 + (parseInt(openTime?.split(':')[1] ?? 0))
+  const CLOSE = (parseInt(closeTime?.split(':')[0] ?? 23)) * 60 + (parseInt(closeTime?.split(':')[1] ?? 0))
+  const TOTAL = CLOSE - OPEN || 1
 
   const pct = (t) => Math.max(0, Math.min(100, (toMinutes(t) - OPEN) / TOTAL * 100))
   const width = (s, e) => Math.max(1, pct(e) - pct(s))
 
-  const hours = Array.from({ length: 14 }, (_, i) => i + 10)
+  const startHr = Math.floor(OPEN / 60)
+  const endHr = Math.ceil(CLOSE / 60)
+  const hours = Array.from({ length: endHr - startHr }, (_, i) => i + startHr)
 
   const today = new Date().toISOString().split('T')[0]
   const todayRes = reservations.filter(r => r.date === today && r.status !== 'cancelled' && r.status !== 'no-show')
@@ -184,8 +186,9 @@ export function Reservations() {
         message: `Cancel reservation for ${res.guestName}?`,
         onConfirm: async () => {
           try {
-            await api.patch(`/reservations/${res.id}/`, { status: 'cancelled', cancel_reason: 'other' })
-            dispatch({ type: 'UPDATE_RESERVATION', payload: { id: res.id, status: 'cancelled', cancelReason: 'other' } })
+            const updated = await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: 'guest_called' })
+            const mapped = mapReservationFromApi(updated)
+            dispatch({ type: 'UPDATE_RESERVATION', payload: mapped })
             res.tableIds.forEach((id) => dispatch({ type: 'SET_TABLE_STATUS', payload: { id, status: 'available' } }))
             dispatch({ type: 'SHOW_TOAST', payload: { message: 'Reservation cancelled', type: 'warning' } })
           } catch (err) {
@@ -241,7 +244,7 @@ export function Reservations() {
 
       <div style={{ flex: 1, overflowY: 'auto' }}>
         {/* Gantt */}
-        {filterDate === TODAY && !isMobile && <GanttChart reservations={state.reservations} tables={state.layout.tables} />}
+        {filterDate === TODAY && !isMobile && <GanttChart reservations={state.reservations} tables={state.layout.tables} openTime={state.meta.openTime} closeTime={state.meta.closeTime} />}
 
         {/* List */}
         {filtered.length === 0 ? (

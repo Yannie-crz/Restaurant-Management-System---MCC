@@ -175,6 +175,7 @@ export function Settings() {
               <option value="60">60 min</option>
               <option value="90">90 min</option>
               <option value="120">120 min</option>
+              <option value="180">180 min</option>
             </select>
           </Field>
         </Section>

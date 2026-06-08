@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { useApp, ROLE_LABELS } from '../../App'
 import { setAccessToken } from '../../apiClient'
 import { UtensilsCrossed, LayoutGrid, CalendarDays, BookOpen, ChefHat, Settings } from 'lucide-react'
@@ -13,7 +14,12 @@ const NAV_ITEMS = [
 export function TopNav() {
   const { state, dispatch } = useApp()
   const readyCount = state.orders.filter(o => o.status === 'ready').length
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 900
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 900)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   return (
     <nav style={{

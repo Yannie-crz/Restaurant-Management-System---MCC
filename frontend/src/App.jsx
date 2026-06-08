@@ -64,6 +64,7 @@ export const hasConflict = (tableIds, date, start, end, reservations, excludeId)
       r.id !== excludeId &&
       r.status !== 'cancelled' &&
       r.status !== 'no-show' &&
+      r.status !== 'completed' &&
       r.tableIds.some((id) => tableIds.includes(id)) &&
       r.date === date &&
       timesOverlap(r.startTime, r.endTime, start, end),
@@ -174,7 +175,6 @@ const mapReservationFromApi = (r) => ({
   cancelReason: r.cancel_reason ?? '',
   createdAt: r.created_at ?? new Date().toISOString(),
   createdBy: r.created_by ?? null,
-  snapshotPrices: r.snapshot_prices ?? {},
 })
 
 const mapCategoryFromApi = (c) => ({
@@ -350,43 +350,6 @@ function reducer(state, action) {
         },
       }
     }
-    case 'SEAT_WALKIN': {
-      const walkinId = 'res_' + nanoid(10)
-      const tableIds = action.payload.groupId
-        ? state.layout.tables.filter((t) => t.groupId === action.payload.groupId).map((t) => t.id)
-        : [action.payload.tableId]
-      const now = new Date()
-      const startTime = `${String(now.getHours()).padStart(2, '0')}:${String(
-        now.getMinutes(),
-      ).padStart(2, '0')}`
-      const walkin = {
-        id: walkinId,
-        guestName: 'Walk-in',
-        guestPhone: '',
-        partySize: 1,
-        tableIds,
-        date: TODAY,
-        startTime,
-        endTime: computeEndTime(startTime, 90),
-        status: 'seated',
-        specialRequests: '',
-        allergies: [],
-        addOns: [],
-        createdAt: now.toISOString(),
-        createdBy: state.auth.role ?? 'waiter',
-        snapshotPrices: {},
-      }
-      return {
-        ...state,
-        reservations: [...state.reservations, walkin],
-        layout: {
-          ...state.layout,
-          tables: state.layout.tables.map((t) =>
-            tableIds.includes(t.id) ? { ...t, status: 'occupied' } : t,
-          ),
-        },
-      }
-    }
     case 'CLEAR_TABLE': {
       const tableId = action.payload
       const tableIds = (() => {
@@ -426,30 +389,6 @@ function reducer(state, action) {
         ...state,
         orders: state.orders.map((o) => (o.id === action.payload.id ? { ...o, ...action.payload } : o)),
       }
-    case 'ADVANCE_ORDER_STATUS': {
-      const next = {
-        open: 'sent',
-        sent: 'preparing',
-        preparing: 'ready',
-        ready: 'served',
-        served: 'closed',
-        closed: 'closed',
-      }
-      return {
-        ...state,
-        orders: state.orders.map((o) =>
-          o.id === action.payload
-            ? {
-                ...o,
-                status: next[o.status],
-                ...(o.status === 'open' ? { sentAt: new Date().toISOString() } : {}),
-                ...(o.status === 'ready' ? { servedAt: new Date().toISOString() } : {}),
-              }
-            : o,
-        ),
-      }
-    }
-
     case 'ADD_MENU_CATEGORY':
       return { ...state, menu: { ...state.menu, categories: [...state.menu.categories, action.payload] } }
     case 'UPDATE_MENU_CATEGORY':

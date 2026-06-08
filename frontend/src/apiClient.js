@@ -1,9 +1,15 @@
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
 
 let _accessToken = null
+let _refreshToken = null
+let _refreshPromise = null
 
 export function setAccessToken(token) {
   _accessToken = token
+}
+
+export function setRefreshToken(token) {
+  _refreshToken = token
 }
 
 export function getAccessToken() {
@@ -17,7 +23,20 @@ function authHeaders() {
   }
 }
 
-async function request(method, path, body = null) {
+async function doRefresh() {
+  const res = await fetch(`${BASE}/auth/token/refresh/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ refresh: _refreshToken }),
+  })
+  if (!res.ok) throw new Error('Refresh failed')
+  const data = await res.json()
+  setAccessToken(data.access)
+  return data
+}
+
+async function request(method, path, body = null, _retry = false) {
   try {
     const res = await fetch(`${BASE}${path}`, {
       method,
@@ -25,6 +44,20 @@ async function request(method, path, body = null) {
       credentials: 'include',
       ...(body ? { body: JSON.stringify(body) } : {}),
     })
+
+    if (res.status === 401 && !_retry && _refreshToken) {
+      // Deduplicate concurrent refresh attempts
+      if (!_refreshPromise) {
+        _refreshPromise = doRefresh().finally(() => { _refreshPromise = null })
+      }
+      try {
+        await _refreshPromise
+        return request(method, path, body, true)
+      } catch {
+        // Refresh failed — fall through to throw 401
+      }
+    }
+
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
       throw Object.assign(new Error(err.detail ?? `HTTP ${res.status}`), {
@@ -52,11 +85,10 @@ export const api = {
 export async function login(pin) {
   const data = await api.post('/auth/login/', { pin })
   setAccessToken(data.access)
+  setRefreshToken(data.refresh)
   return data
 }
 
 export async function refreshToken() {
-  const data = await api.post('/auth/token/refresh/', {})
-  setAccessToken(data.access)
-  return data
+  return doRefresh()
 }

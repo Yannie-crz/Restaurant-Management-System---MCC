@@ -30,7 +30,7 @@ export function AuthScreen() {
       if (key === 'Backspace') {
         e.preventDefault()
         handleBackspace()
-      } else if (key === 'Enter' && pin.length >= 4) {
+      } else if (key === 'Enter' && pin.length >= 4 && pin.length <= 6) {
         e.preventDefault()
         void submitPin(pin)
       } else if (key === 'Escape') {
@@ -61,14 +61,16 @@ export function AuthScreen() {
   }
 
   const handleKey = (digit) => {
-    if (loading || pin.length >= 4) return
+    if (loading || pin.length >= 6) return
     const next = pin + digit
     setPin(next)
     setError(false)
+    // Auto-submit at 4 digits (most common) or 6 (allow time for longer PINs)
     if (next.length === 4) {
       setTimeout(() => {
-        void submitPin(next)
-      }, 120)
+        // Only auto-submit if user hasn't started entering more digits
+        setPin(p => { if (p === next) { void submitPin(next) } return p })
+      }, 600)
     }
   }
 
@@ -97,7 +99,7 @@ export function AuthScreen() {
       <div style={{ textAlign: 'center', animation: 'fadeIn 0.2s ease-out' }}>
         <div style={{ marginBottom: 22 }}>
           <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: 300 }}>
-            Enter your 4-digit PIN
+            Enter your PIN (4–6 digits)
           </p>
           {!isMobile && <p style={{ color: 'rgba(255,255,255,0.3)', fontSize: 12, marginTop: 4 }}>Use keyboard or keypad</p>}
         </div>
@@ -107,16 +109,16 @@ export function AuthScreen() {
             ref={pinInputRef}
             type="password"
             inputMode="numeric"
-            maxLength="4"
+            maxLength="6"
             value={pin}
             onChange={(e) => {
-              const val = e.target.value.replace(/\D/g, '')
+              const val = e.target.value.replace(/\D/g, '').slice(0, 6)
               setPin(val)
               setError(false)
               if (val.length === 4) {
                 setTimeout(() => {
-                  void submitPin(val)
-                }, 120)
+                  setPin(p => { if (p === val) { void submitPin(val) } return p })
+                }, 600)
               }
             }}
             placeholder="••••"
@@ -138,24 +140,25 @@ export function AuthScreen() {
               transition: 'all 0.2s ease-out',
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && pin.length >= 4) {
+              if (e.key === 'Enter' && pin.length >= 4 && pin.length <= 6) {
                 void submitPin(pin)
               }
             }}
           />
         )}
 
-        <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 20 }}>
-          {[0, 1, 2, 3].map((i) => (
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 20 }}>
+          {[0, 1, 2, 3, 4, 5].map((i) => (
             <div
               key={i}
               style={{
-                width: 16,
-                height: 16,
+                width: i < 4 ? 16 : 12,
+                height: i < 4 ? 16 : 12,
                 borderRadius: '50%',
                 background: error ? '#E74C3C' : i < pin.length ? ACCENT : 'rgba(255,255,255,0.15)',
                 transition: 'all 0.15s ease-out',
                 transform: error ? 'scale(1.2)' : 'scale(1)',
+                opacity: i < 4 ? 1 : 0.6,
               }}
             />
           ))}

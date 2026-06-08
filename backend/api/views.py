@@ -8,6 +8,7 @@ from django.http import HttpResponse
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
+from django.core.cache import cache
 
 from .models import Zone, Table, Category, MenuItem, Reservation, Order, RestaurantMeta, UserProfile
 from .serializers import (
@@ -32,24 +33,35 @@ class PINLoginView(views.APIView):
                 {"detail": "Invalid PIN"},
                 status=status.HTTP_401_UNAUTHORIZED
             )
-        
+
+        # Rate-limit failed attempts by PIN (prevents brute-force)
+        cache_key = f"pin_fail:{pin}"
+        attempts = cache.get(cache_key, 0)
+        if attempts >= 5:
+            return Response(
+                {"detail": "Too many failed attempts. Try again in 5 minutes."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         try:
             profile = UserProfile.objects.select_related("user").get(pin=pin)
         except UserProfile.DoesNotExist:
+            cache.set(cache_key, attempts + 1, timeout=300)
             return Response(
                 {"detail": "Invalid PIN"},
                 status=status.HTTP_401_UNAUTHORIZED
             )
-        
-        # Check if account is locked
+
+        # Check per-profile lockout (legacy / admin-set)
         if profile.locked_until and timezone.now() < profile.locked_until:
             remaining = (profile.locked_until - timezone.now()).seconds
             return Response(
                 {"detail": f"Account locked. Try again in {remaining} seconds"},
                 status=status.HTTP_429_TOO_MANY_REQUESTS
             )
-        
+
         # Reset on successful login
+        cache.delete(cache_key)
         profile.failed_login_attempts = 0
         profile.locked_until = None
         profile.save()
@@ -81,9 +93,14 @@ class RestaurantMetaViewSet(viewsets.ModelViewSet):
     serializer_class = RestaurantMetaSerializer
 
     def get_permissions(self):
-        if self.action in ["update", "partial_update"]:
+        if self.action in ["update", "partial_update", "destroy"]:
             return [IsAdmin()]
         return [IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        if RestaurantMeta.objects.exists():
+            raise ValidationError("Restaurant settings already exist. Use PATCH to update.")
+        serializer.save()
 
 
 class ZoneViewSet(viewsets.ModelViewSet):
@@ -168,6 +185,12 @@ class ReservationViewSet(viewsets.ModelViewSet):
             return [IsWaiterOrAbove()]
         return [IsAuthenticated()]
 
+    def perform_update(self, serializer):
+        # Prevent status=cancelled via PATCH — use the cancel action instead
+        if serializer.validated_data.get("status") == "cancelled":
+            raise ValidationError("Use the /cancel/ action to cancel a reservation.")
+        serializer.save()
+
     def get_queryset(self):
         qs = super().get_queryset()
         date = self.request.query_params.get("date")
@@ -200,6 +223,24 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation.status = "no-show"
         reservation.save()
         reservation.tables.update(status="available")
+        return Response(ReservationSerializer(reservation).data)
+
+    @transaction.atomic
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        reservation = self.get_object()
+        if reservation.status not in ["upcoming", "seated"]:
+            return Response(
+                {"error": f"Cannot cancel reservation with status: {reservation.status}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        cancel_reason = request.data.get("cancel_reason", "other")
+        if cancel_reason not in ["guest_called", "staff_error", "other"]:
+            cancel_reason = "other"
+        reservation.status = "cancelled"
+        reservation.cancel_reason = cancel_reason
+        reservation.save()
+        reservation.tables.filter(status="reserved").update(status="available")
         return Response(ReservationSerializer(reservation).data)
 
     @action(detail=False, methods=["get"], permission_classes=[IsManagerOrAbove])
@@ -246,7 +287,7 @@ class OrderViewSet(viewsets.ModelViewSet):
     serializer_class = OrderSerializer
 
     def get_permissions(self):
-        if self.action in ["create", "update", "partial_update", "send_to_kitchen"]:
+        if self.action in ["create", "update", "partial_update", "send_to_kitchen", "advance_status"]:
             return [IsWaiterOrAbove()]
         return [IsAuthenticated()]
 
