@@ -78,7 +78,7 @@ export function TopNav() {
             background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
             borderRadius: 8, padding: isMobile ? '8px 10px' : '6px 12px', cursor: 'pointer', color: 'rgba(255,255,255,0.6)',
             fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans', sans-serif", transition: 'all 0.15s ease-out',
-            minHeight: isMobile ? 36 : 'auto', fontWeight: 500,
+            minHeight: isMobile ? 44 : 'auto', fontWeight: 500,
           }}
           onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.1)' }}
           onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}

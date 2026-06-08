@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useApp, handleApiError, TODAY } from '../../App'
 import { api, getAccessToken } from '../../apiClient'
 import { Settings as SettingsIcon, Download } from 'lucide-react'
@@ -6,16 +6,7 @@ import { Settings as SettingsIcon, Download } from 'lucide-react'
 function Section({ title, children }) {
   return (
     <div style={{ marginBottom: 28 }}>
-      <h3
-        style={{
-          fontSize: 12,
-          fontWeight: 500,
-          color: 'rgba(255,255,255,0.35)',
-          letterSpacing: 1,
-          textTransform: 'uppercase',
-          marginBottom: 14,
-        }}
-      >
+      <h3 style={{ fontSize: 12, fontWeight: 500, color: 'rgba(255,255,255,0.35)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 14 }}>
         {title}
       </h3>
       <div style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 10, overflow: 'hidden' }}>
@@ -25,16 +16,25 @@ function Section({ title, children }) {
   )
 }
 
-function Field({ label, children }) {
+function Field({ label, children, isMobile }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+    <div style={{
+      display: 'flex',
+      alignItems: isMobile ? 'flex-start' : 'center',
+      flexDirection: isMobile ? 'column' : 'row',
+      padding: '12px 16px',
+      borderBottom: '1px solid rgba(255,255,255,0.05)',
+      gap: isMobile ? 8 : 0,
+    }}>
       <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', fontWeight: 300, flex: 1 }}>{label}</span>
-      <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end' }}>{children}</div>
+      <div style={{ flex: isMobile ? 'none' : 1, display: 'flex', justifyContent: isMobile ? 'flex-start' : 'flex-end', width: isMobile ? '100%' : undefined }}>
+        {children}
+      </div>
     </div>
   )
 }
 
-function Inp({ value, onChange, type = 'text' }) {
+function Inp({ value, onChange, type = 'text', isMobile }) {
   return (
     <input
       type={type}
@@ -44,12 +44,14 @@ function Inp({ value, onChange, type = 'text' }) {
         background: '#0D0D0F',
         border: '1px solid rgba(255,255,255,0.1)',
         borderRadius: 6,
-        padding: '5px 10px',
+        padding: isMobile ? '10px 12px' : '5px 10px',
         color: '#F0F0F0',
         fontSize: 13,
         fontFamily: "'DM Sans',sans-serif",
-        width: 180,
-        textAlign: 'right',
+        width: isMobile ? '100%' : 180,
+        textAlign: isMobile ? 'left' : 'right',
+        boxSizing: 'border-box',
+        minHeight: isMobile ? 44 : undefined,
       }}
     />
   )
@@ -66,11 +68,12 @@ function DangerBtn({ icon, label, onClick, color = '#E74C3C' }) {
         background: `${color}18`,
         border: `1px solid ${color}40`,
         borderRadius: 8,
-        padding: '8px 14px',
+        padding: '10px 14px',
         cursor: 'pointer',
         color,
         fontSize: 13,
         fontFamily: "'DM Sans',sans-serif",
+        minHeight: 44,
       }}
     >
       {icon}
@@ -87,7 +90,14 @@ export function Settings() {
   const [closeTime, setCloseTime] = useState(state.meta.closeTime)
   const [slot, setSlot] = useState(String(state.meta.slotDuration))
   const [dirty, setDirty] = useState(false)
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
   const canExport = state.auth.role === 'manager'
+
+  useEffect(() => {
+    const fn = () => setIsMobile(window.innerWidth < 900)
+    window.addEventListener('resize', fn)
+    return () => window.removeEventListener('resize', fn)
+  }, [])
 
   const saveMeta = async () => {
     const payload = {
@@ -137,21 +147,38 @@ export function Settings() {
   }
 
   const field = (label, value, setter, type = 'text') => (
-    <Field label={label}>
-      <Inp type={type} value={value} onChange={(v) => { setter(v); setDirty(true) }} />
+    <Field label={label} isMobile={isMobile}>
+      <Inp type={type} value={value} onChange={(v) => { setter(v); setDirty(true) }} isMobile={isMobile} />
     </Field>
   )
 
+  const selectStyle = {
+    background: '#0D0D0F',
+    border: '1px solid rgba(255,255,255,0.1)',
+    borderRadius: 6,
+    padding: isMobile ? '10px 12px' : '5px 10px',
+    color: '#F0F0F0',
+    fontSize: 13,
+    fontFamily: "'DM Sans',sans-serif",
+    width: isMobile ? '100%' : undefined,
+    minHeight: isMobile ? 44 : undefined,
+  }
+
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: '#0D0D0F' }}>
-      <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 20px' }}>
+      <div style={{ maxWidth: 600, margin: '0 auto', padding: isMobile ? '16px 14px' : '24px 20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
           <SettingsIcon size={20} color="#E8A045" />
           <h2 style={{ margin: 0, fontSize: 20, fontWeight: 500 }}>Settings</h2>
           {dirty && (
             <button
               onClick={saveMeta}
-              style={{ marginLeft: 'auto', background: '#E8A045', border: 'none', borderRadius: 8, padding: '7px 16px', cursor: 'pointer', color: '#0D0D0F', fontSize: 13, fontWeight: 500, fontFamily: "'DM Sans',sans-serif" }}
+              style={{
+                marginLeft: 'auto', background: '#E8A045', border: 'none', borderRadius: 8,
+                padding: isMobile ? '10px 16px' : '7px 16px', cursor: 'pointer', color: '#0D0D0F',
+                fontSize: 13, fontWeight: 500, fontFamily: "'DM Sans',sans-serif",
+                minHeight: isMobile ? 44 : undefined,
+              }}
             >
               Save Changes
             </button>
@@ -166,12 +193,8 @@ export function Settings() {
         <Section title="Operating Hours">
           {field('Opens', openTime, setOpenTime, 'time')}
           {field('Closes', closeTime, setCloseTime, 'time')}
-          <Field label="Default Slot Duration">
-            <select
-              value={slot}
-              onChange={(e) => { setSlot(e.target.value); setDirty(true) }}
-              style={{ background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif" }}
-            >
+          <Field label="Default Slot Duration" isMobile={isMobile}>
+            <select value={slot} onChange={(e) => { setSlot(e.target.value); setDirty(true) }} style={selectStyle}>
               <option value="60">60 min</option>
               <option value="90">90 min</option>
               <option value="120">120 min</option>
@@ -189,12 +212,12 @@ export function Settings() {
         </Section>
 
         <Section title="System Info">
-          <Field label="Last Layout Save">
+          <Field label="Last Layout Save" isMobile={isMobile}>
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)', fontWeight: 300 }}>
               {state.layout.savedAt ? new Date(state.layout.savedAt).toLocaleString() : 'Never'}
             </span>
           </Field>
-          <Field label="Timezone">
+          <Field label="Timezone" isMobile={isMobile}>
             <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', fontWeight: 300 }}>{state.meta.timezone}</span>
           </Field>
         </Section>
