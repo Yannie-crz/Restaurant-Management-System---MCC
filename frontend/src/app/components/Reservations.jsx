@@ -24,8 +24,12 @@ function AllergyPills({ allergies }) {
 }
 
 function GanttChart({ reservations, tables, openTime, closeTime }) {
-  const OPEN = (parseInt(openTime?.split(':')[0] ?? 10)) * 60 + (parseInt(openTime?.split(':')[1] ?? 0))
-  const CLOSE = (parseInt(closeTime?.split(':')[0] ?? 23)) * 60 + (parseInt(closeTime?.split(':')[1] ?? 0))
+  const parseHHMM = (s, dh, dm) => {
+    const [h, m] = (s || '').split(':').map(Number)
+    return (Number.isFinite(h) ? h : dh) * 60 + (Number.isFinite(m) ? m : dm)
+  }
+  const OPEN = parseHHMM(openTime, 10, 0)
+  const CLOSE = parseHHMM(closeTime, 23, 0)
   const TOTAL = CLOSE - OPEN || 1
 
   const pct = (t) => Math.max(0, Math.min(100, (toMinutes(t) - OPEN) / TOTAL * 100))

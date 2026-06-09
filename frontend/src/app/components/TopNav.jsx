@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useApp, ROLE_LABELS } from '../../App'
-import { setAccessToken } from '../../apiClient'
+import { setAccessToken, setRefreshToken } from '../../apiClient'
 import { UtensilsCrossed, LayoutGrid, CalendarDays, BookOpen, ChefHat, Settings } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -72,6 +72,7 @@ export function TopNav() {
         <button
           onClick={() => {
             setAccessToken(null)
+            setRefreshToken(null)
             dispatch({ type: 'LOGOUT' })
           }}
           style={{

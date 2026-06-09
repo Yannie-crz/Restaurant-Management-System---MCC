@@ -1,7 +1,8 @@
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
+const RT_KEY = '_rms_rt'
 
 let _accessToken = null
-let _refreshToken = null
+let _refreshToken = sessionStorage.getItem(RT_KEY)
 let _refreshPromise = null
 
 export function setAccessToken(token) {
@@ -10,6 +11,8 @@ export function setAccessToken(token) {
 
 export function setRefreshToken(token) {
   _refreshToken = token
+  if (token) sessionStorage.setItem(RT_KEY, token)
+  else sessionStorage.removeItem(RT_KEY)
 }
 
 export function getAccessToken() {

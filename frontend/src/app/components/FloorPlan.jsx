@@ -267,7 +267,12 @@ const SPAWN_TYPES = [
 
 function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDeleteZone }) {
   const sortedTables = [...tables].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 900
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+  useEffect(() => {
+    const fn = () => setIsMobile(window.innerWidth < 900)
+    window.addEventListener('resize', fn)
+    return () => window.removeEventListener('resize', fn)
+  }, [])
   
   return (
     <div style={{ padding: isMobile ? 10 : 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
@@ -627,7 +632,7 @@ function TablePopup({
               payload: {
                 title: 'Cancel Booking',
                 message: `Cancel reservation for ${res.guestName}?`,
-                onConfirm: () => onCancelReservation(res, table),
+                onConfirm: () => onCancelReservation(res),
               },
             }),
           '#E74C3C',
@@ -985,13 +990,13 @@ export function FloorPlan() {
     }
   }
 
-  const handleCancelReservation = async (res, table) => {
+  const handleCancelReservation = async (res) => {
     try {
-      await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: 'other' })
-      dispatch({ type: 'UPDATE_RESERVATION', payload: { id: res.id, status: 'cancelled', cancelReason: 'other' } })
-      dispatch({ type: 'SET_TABLE_STATUS', payload: { id: table.id, status: 'available' } })
+      const updated = await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: 'other' })
+      const mapped = apiMappers.mapReservationFromApi(updated)
+      dispatch({ type: 'UPDATE_RESERVATION', payload: mapped })
+      mapped.tableIds.forEach((id) => dispatch({ type: 'SET_TABLE_STATUS', payload: { id, status: 'available' } }))
       dispatch({ type: 'SHOW_TOAST', payload: { message: 'Reservation cancelled', type: 'warning' } })
-      await patchTable(table.id, { status: 'available' })
     } catch (err) {
       handleApiError(dispatch, err)
     }

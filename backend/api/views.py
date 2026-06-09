@@ -54,6 +54,7 @@ class PINLoginView(views.APIView):
 
         # Check per-profile lockout (legacy / admin-set)
         if profile.locked_until and timezone.now() < profile.locked_until:
+            cache.set(cache_key, attempts + 1, timeout=300)
             remaining = (profile.locked_until - timezone.now()).seconds
             return Response(
                 {"detail": f"Account locked. Try again in {remaining} seconds"},
@@ -93,7 +94,7 @@ class RestaurantMetaViewSet(viewsets.ModelViewSet):
     serializer_class = RestaurantMetaSerializer
 
     def get_permissions(self):
-        if self.action in ["update", "partial_update", "destroy"]:
+        if self.action in ["create", "update", "partial_update", "destroy"]:
             return [IsAdmin()]
         return [IsAuthenticated()]
 
@@ -240,7 +241,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation.status = "cancelled"
         reservation.cancel_reason = cancel_reason
         reservation.save()
-        reservation.tables.filter(status="reserved").update(status="available")
+        reservation.tables.filter(status__in=["reserved", "occupied"]).update(status="available")
         return Response(ReservationSerializer(reservation).data)
 
     @action(detail=False, methods=["get"], permission_classes=[IsManagerOrAbove])
