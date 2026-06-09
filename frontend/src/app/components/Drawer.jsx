@@ -283,16 +283,18 @@ function OrderPanel() {
   const existingOrder = state.orders.find((o) => o.tableId === tableId && o.status !== 'served' && o.status !== 'closed')
   const { mapOrderFromApi } = apiMappers
 
-  const [activeCat, setActiveCat] = useState(state.menu.categories[0]?.id ?? '')
+  const [activeCat, setActiveCat] = useState(state.menu.categories.find((c) => c.visible)?.id ?? '')
   const [draftItems, setDraftItems] = useState(existingOrder?.items ?? [])
   const [overrideAllergen, setOverrideAllergen] = useState(false)
 
   const visibleCats = state.menu.categories.filter((c) => c.visible)
-  const catItems = state.menu.items.filter((i) => i.categoryId === activeCat && i.available)
+  // Fall back to first visible category if activeCat is empty or no longer valid (categories may load after mount)
+  const effectiveCat = (activeCat && visibleCats.some((c) => c.id === activeCat)) ? activeCat : (visibleCats[0]?.id ?? '')
+  const catItems = state.menu.items.filter((i) => i.categoryId === effectiveCat && i.available)
   const currency = state.meta.currency
 
   const allergenConflict = useMemo(() => {
-    if (!reservation?.allergies.length) return []
+    if (!reservation?.allergies?.length) return []
     const conflicts = []
     draftItems.forEach((di) => {
       const item = state.menu.items.find((m) => m.id === di.menuItemId)
@@ -417,7 +419,7 @@ function OrderPanel() {
 
       <div style={{ display: 'flex', borderBottom: '1px solid rgba(255,255,255,0.07)', overflowX: 'auto', flexShrink: 0 }}>
         {visibleCats.map((cat) => (
-          <button key={cat.id} onClick={() => setActiveCat(cat.id)} style={{ padding: '8px 14px', border: 'none', borderBottom: `2px solid ${activeCat === cat.id ? '#E8A045' : 'transparent'}`, background: 'none', cursor: 'pointer', color: activeCat === cat.id ? '#E8A045' : 'rgba(255,255,255,0.4)', fontSize: 12, fontWeight: activeCat === cat.id ? 500 : 300, fontFamily: "'DM Sans',sans-serif", whiteSpace: 'nowrap' }}>
+          <button key={cat.id} onClick={() => setActiveCat(cat.id)} style={{ padding: '8px 14px', border: 'none', borderBottom: `2px solid ${effectiveCat === cat.id ? '#E8A045' : 'transparent'}`, background: 'none', cursor: 'pointer', color: effectiveCat === cat.id ? '#E8A045' : 'rgba(255,255,255,0.4)', fontSize: 12, fontWeight: effectiveCat === cat.id ? 500 : 300, fontFamily: "'DM Sans',sans-serif", whiteSpace: 'nowrap' }}>
             {cat.icon} {cat.name}
           </button>
         ))}

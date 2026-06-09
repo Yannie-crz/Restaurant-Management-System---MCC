@@ -12,12 +12,12 @@ const STATUS_BADGE = {
 }
 
 function StatusBadge({ status }) {
-  const s = STATUS_BADGE[status]
-  return <span style={{ background: s.bg, color: s.color, padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 500 }}>{status.replace('-', ' ')}</span>
+  const s = STATUS_BADGE[status] ?? { bg: 'rgba(255,255,255,0.07)', color: 'rgba(255,255,255,0.4)' }
+  return <span style={{ background: s.bg, color: s.color, padding: '2px 8px', borderRadius: 20, fontSize: 11, fontWeight: 500 }}>{(status ?? '').replace('-', ' ')}</span>
 }
 
 function AllergyPills({ allergies }) {
-  if (!allergies.length) return null
+  if (!allergies?.length) return null
   return <span style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
     {allergies.map(a => <span key={a} style={{ background: 'rgba(231,76,60,0.15)', color: '#E74C3C', fontSize: 10, padding: '1px 5px', borderRadius: 3 }}>{a}</span>)}
   </span>
@@ -72,7 +72,7 @@ function GanttChart({ reservations, tables, openTime, closeTime }) {
                       borderRadius: 3, overflow: 'hidden', cursor: 'pointer', opacity: 0.8,
                       display: 'flex', alignItems: 'center', paddingLeft: 4,
                     }}>
-                      <span style={{ fontSize: 9, color: '#0D0D0F', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.guestName.split(',')[0]}</span>
+                      <span style={{ fontSize: 9, color: '#0D0D0F', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{(r.guestName ?? '').split(',')[0]}</span>
                     </div>
                   ))}
                 </div>
@@ -100,14 +100,14 @@ function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel, i
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
           <span style={{ fontSize: isMobile ? 13 : 14, fontWeight: 500, color: '#F0F0F0' }}>{res.guestName}</span>
           <StatusBadge status={res.status} />
-          {res.allergies.length > 0 && <AlertTriangle size={13} color="#E74C3C" />}
+          {res.allergies?.length > 0 && <AlertTriangle size={13} color="#E74C3C" />}
           {res.addOns.length > 0 && <span style={{ fontSize: 10, color: '#E8A045' }}>🎂</span>}
         </div>
         <div style={{ display: 'flex', gap: isMobile ? 6 : 12, fontSize: isMobile ? 11 : 12, color: 'rgba(255,255,255,0.4)', fontWeight: 300, flexWrap: 'wrap' }}>
           <span style={{ fontFamily: "'JetBrains Mono',monospace" }}>{tableLabels}</span>
           <span>{res.startTime} – {res.endTime}</span>
           <span>{res.partySize} guests</span>
-          {res.allergies.length > 0 && <AllergyPills allergies={res.allergies} />}
+          {res.allergies?.length > 0 && <AllergyPills allergies={res.allergies} />}
         </div>
       </div>
       <div style={{ display: 'flex', gap: 4, flexShrink: 0, flexWrap: isMobile ? 'wrap' : 'nowrap', width: isMobile ? '100%' : 'auto' }}>

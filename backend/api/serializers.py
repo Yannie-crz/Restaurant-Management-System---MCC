@@ -105,11 +105,24 @@ class ReservationSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, data):
-        table_ids = [t.id for t in data.get("tables", [])]
-        date = data.get("date")
-        start_time = data.get("start_time")
-        end_time = data.get("end_time")
+        # On partial PATCH fall back to existing instance values so conflict checks
+        # still run even when only one field (e.g. party_size) is being changed.
+        if self.instance and self.partial:
+            table_objs = data.get("tables", list(self.instance.tables.all()))
+            date = data.get("date", self.instance.date)
+            start_time = data.get("start_time", self.instance.start_time)
+            end_time = data.get("end_time", self.instance.end_time)
+        else:
+            table_objs = data.get("tables", [])
+            date = data.get("date")
+            start_time = data.get("start_time")
+            end_time = data.get("end_time")
+
+        table_ids = [t.id for t in table_objs]
         exclude_id = self.instance.id if self.instance else None
+
+        if not table_ids or not date or not start_time or not end_time:
+            return data
 
         conflicts = (
             Reservation.objects.filter(

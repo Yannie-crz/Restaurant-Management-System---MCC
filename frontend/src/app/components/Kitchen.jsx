@@ -155,13 +155,14 @@ export function Kitchen() {
   }
 
   const activeOrders = state.orders.filter(o => o.status !== 'closed')
+  const kitchenActiveCount = activeOrders.filter(o => ['sent', 'preparing', 'ready'].includes(o.status)).length
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', background: '#0D0D0F', overflow: 'hidden' }}>
       <div style={{ padding: isMobile ? '10px 14px' : '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.07)', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
         <ChefHat size={18} color="#E8A045" />
         <h2 style={{ margin: 0, fontSize: isMobile ? 16 : 18, fontWeight: 500 }}>Kitchen Display</h2>
-        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', marginLeft: 4 }}>{activeOrders.length} active orders</span>
+        <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)', marginLeft: 4 }}>{kitchenActiveCount} active orders</span>
       </div>
 
       {isMobile ? (

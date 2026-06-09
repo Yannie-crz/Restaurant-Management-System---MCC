@@ -774,6 +774,7 @@ export function FloorPlan() {
       const snX = Math.max(20, Math.min(SNAP_V(rawX), rect.width - 60))
       const snY = Math.max(20, Math.min(SNAP_V(rawY), rect.height - 60))
       const moving = tables.find((t) => t.id === drag.tableId)
+      if (!moving) { setDrag(null); return }
       const dim = TABLE_DIMS[moving.type]
       const collision = tables.find((o) => {
         if (o.id === drag.tableId) return false

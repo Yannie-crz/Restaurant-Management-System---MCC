@@ -187,9 +187,13 @@ class ReservationViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
     def perform_update(self, serializer):
+        new_status = serializer.validated_data.get("status")
         # Prevent status=cancelled via PATCH — use the cancel action instead
-        if serializer.validated_data.get("status") == "cancelled":
+        if new_status == "cancelled":
             raise ValidationError("Use the /cancel/ action to cancel a reservation.")
+        # Prevent waiters from changing status directly (use /seat/ or /no_show/ actions)
+        if new_status is not None and not IsManagerOrAbove().has_permission(self.request, self):
+            raise ValidationError("Only managers can change reservation status via PATCH.")
         serializer.save()
 
     def get_queryset(self):
@@ -206,6 +210,9 @@ class ReservationViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        req_status = serializer.validated_data.get('status', 'upcoming')
+        if req_status not in ('upcoming', 'seated'):
+            raise ValidationError("Reservations can only be created with status 'upcoming' or 'seated'.")
         serializer.save(created_by=self.request.user)
 
     @transaction.atomic
@@ -290,6 +297,8 @@ class OrderViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ["create", "update", "partial_update", "send_to_kitchen", "advance_status"]:
             return [IsWaiterOrAbove()]
+        if self.action == "destroy":
+            return [IsManagerOrAbove()]
         return [IsAuthenticated()]
 
     def get_queryset(self):
@@ -307,7 +316,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             return Response(
                 {"error": "Only open orders can be sent to kitchen."}, status=status.HTTP_400_BAD_REQUEST
             )
-        item_ids = [i["menuItemId"] for i in order.items]
+        item_ids = [i.get("menuItemId") for i in order.items if i.get("menuItemId") is not None]
         menu_items = MenuItem.objects.filter(id__in=item_ids)
         menu_item_map = {str(m.id): m.price for m in menu_items}
         missing = [str(i) for i in item_ids if str(i) not in menu_item_map]
