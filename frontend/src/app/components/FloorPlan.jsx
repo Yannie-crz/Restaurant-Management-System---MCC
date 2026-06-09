@@ -265,14 +265,22 @@ const SPAWN_TYPES = [
   { type: 'cottage', label: 'Cottage', cap: 12 },
 ]
 
-function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDeleteZone }) {
+function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDeleteZone, onRenameZone }) {
   const sortedTables = [...tables].sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+  const [editingZoneId, setEditingZoneId] = useState(null)
+  const [editingZoneLabel, setEditingZoneLabel] = useState('')
   useEffect(() => {
     const fn = () => setIsMobile(window.innerWidth < 900)
     window.addEventListener('resize', fn)
     return () => window.removeEventListener('resize', fn)
   }, [])
+
+  const commitZoneRename = (id) => {
+    const trimmed = editingZoneLabel.trim()
+    if (trimmed) onRenameZone(id, trimmed)
+    setEditingZoneId(null)
+  }
   
   return (
     <div style={{ padding: isMobile ? 10 : 14, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto', flex: 1 }}>
@@ -378,7 +386,33 @@ function EditSidebar({ tables, onSpawn, onAddZone, zones, onDeleteTable, onDelet
         {zones.map((zone) => (
           <div key={zone.id} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: isMobile ? 8 : 6, padding: '4px 0' }}>
             <div style={{ width: 14, height: 14, borderRadius: 3, background: zone.color, flexShrink: 0 }} />
-            <span style={{ fontSize: isMobile ? 13 : 12, color: 'rgba(255,255,255,0.6)', flex: 1, fontWeight: 500 }}>{zone.label}</span>
+            {editingZoneId === zone.id ? (
+              <input
+                value={editingZoneLabel}
+                onChange={(e) => setEditingZoneLabel(e.target.value)}
+                onBlur={() => commitZoneRename(zone.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); commitZoneRename(zone.id) }
+                  if (e.key === 'Escape') setEditingZoneId(null)
+                }}
+                autoFocus
+                maxLength={40}
+                style={{
+                  flex: 1, background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(232,160,69,0.6)', borderRadius: 5,
+                  padding: '3px 7px', color: '#F0F0F0',
+                  fontSize: isMobile ? 13 : 12, fontFamily: "'DM Sans',sans-serif", outline: 'none',
+                }}
+              />
+            ) : (
+              <span
+                onClick={() => { setEditingZoneId(zone.id); setEditingZoneLabel(zone.label) }}
+                title="Click to rename"
+                style={{ fontSize: isMobile ? 13 : 12, color: 'rgba(255,255,255,0.6)', flex: 1, fontWeight: 500, cursor: 'text' }}
+              >
+                {zone.label}
+              </span>
+            )}
             <button
               onClick={() => onDeleteZone(zone.id)}
               style={{
@@ -705,6 +739,7 @@ export function FloorPlan() {
   const [zoneDrag, setZoneDrag] = useState(null)
   const [shakingIds, setShakingIds] = useState([])
   const [popup, setPopup] = useState(null)
+  const [canvasZoneEdit, setCanvasZoneEdit] = useState(null)
   const canvasRef = useRef(null)
   const dirtyTableIds = useRef(new Set())
   const dirtyZoneIds = useRef(new Set())
@@ -825,6 +860,11 @@ export function FloorPlan() {
     } catch (err) {
       handleApiError(dispatch, err)
     }
+  }
+
+  const handleRenameZone = async (id, label) => {
+    dispatch({ type: 'UPDATE_ZONE', payload: { id, label } })
+    await patchZone(id, { label })
   }
 
   const patchZone = async (id, payload) => {
@@ -1196,9 +1236,40 @@ export function FloorPlan() {
             }}
             onPointerDown={(e) => handleZonePointerDown(e, zone.id, 'move')}
           >
-            <span style={{ position: 'absolute', top: 5, left: 8, fontSize: 11, fontWeight: 300, color: zone.color + 'BB', pointerEvents: 'none' }}>
-              {zone.label}
-            </span>
+            {editMode && canvasZoneEdit?.id === zone.id ? (
+              <input
+                value={canvasZoneEdit.label}
+                onChange={(e) => setCanvasZoneEdit((v) => ({ ...v, label: e.target.value }))}
+                onBlur={() => {
+                  const trimmed = canvasZoneEdit.label.trim()
+                  if (trimmed) handleRenameZone(zone.id, trimmed)
+                  setCanvasZoneEdit(null)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() }
+                  if (e.key === 'Escape') setCanvasZoneEdit(null)
+                }}
+                autoFocus
+                maxLength={40}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                style={{
+                  position: 'absolute', top: 3, left: 6,
+                  background: 'rgba(13,13,15,0.85)', border: `1px solid ${zone.color}`,
+                  borderRadius: 4, padding: '2px 6px', color: '#F0F0F0',
+                  fontSize: 11, fontFamily: "'DM Sans',sans-serif", outline: 'none',
+                  width: Math.min(zone.width - 20, 140),
+                }}
+              />
+            ) : (
+              <span
+                onDoubleClick={editMode ? (e) => { e.stopPropagation(); setCanvasZoneEdit({ id: zone.id, label: zone.label }) } : undefined}
+                title={editMode ? 'Double-click to rename' : undefined}
+                style={{ position: 'absolute', top: 5, left: 8, fontSize: 11, fontWeight: 300, color: zone.color + 'BB', pointerEvents: editMode ? 'auto' : 'none', cursor: editMode ? 'text' : 'default' }}
+              >
+                {zone.label}
+              </span>
+            )}
             {editMode && (
               <>
                 <div
@@ -1379,7 +1450,7 @@ export function FloorPlan() {
         overflow: 'hidden',
       }}>
         {editMode ? (
-          <EditSidebar tables={tables} onSpawn={handleSpawn} onAddZone={handleAddZone} zones={zones} onDeleteTable={confirmDeleteTable} onDeleteZone={confirmDeleteZone} />
+          <EditSidebar tables={tables} onSpawn={handleSpawn} onAddZone={handleAddZone} zones={zones} onDeleteTable={confirmDeleteTable} onDeleteZone={confirmDeleteZone} onRenameZone={handleRenameZone} />
         ) : (
           <LiveSidebar tables={tables} reservations={state.reservations} />
         )}
