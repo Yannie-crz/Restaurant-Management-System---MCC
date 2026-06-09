@@ -21,6 +21,7 @@ from .serializers import (
     RestaurantMetaSerializer,
 )
 from .permissions import IsManagerOrAbove, IsAdmin, IsWaiterOrAbove, role_group
+from .throttles import ReservationCreateThrottle, OrderCreateThrottle
 
 
 class PINLoginView(views.APIView):
@@ -179,6 +180,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
     queryset = Reservation.objects.prefetch_related("tables").all()
     serializer_class = ReservationSerializer
 
+    def get_throttles(self):
+        if self.action == "create":
+            return [ReservationCreateThrottle()]
+        return super().get_throttles()
+
     def get_permissions(self):
         if self.action in ["destroy", "cancel"]:
             return [IsManagerOrAbove()]
@@ -294,12 +300,25 @@ class OrderViewSet(viewsets.ModelViewSet):
     queryset = Order.objects.select_related("table", "reservation").all()
     serializer_class = OrderSerializer
 
+    def get_throttles(self):
+        if self.action == "create":
+            return [OrderCreateThrottle()]
+        return super().get_throttles()
+
     def get_permissions(self):
         if self.action in ["create", "update", "partial_update", "send_to_kitchen", "advance_status"]:
             return [IsWaiterOrAbove()]
         if self.action == "destroy":
             return [IsManagerOrAbove()]
         return [IsAuthenticated()]
+
+    def perform_create(self, serializer):
+        table = serializer.validated_data.get("table")
+        if table and Order.objects.filter(
+            table=table, status__in=["open", "sent", "preparing", "ready"]
+        ).exists():
+            raise ValidationError("This table already has an active order. Close the existing order first.")
+        serializer.save()
 
     def get_queryset(self):
         qs = super().get_queryset()

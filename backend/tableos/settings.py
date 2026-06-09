@@ -71,6 +71,14 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": (
         "rest_framework.renderers.JSONRenderer",
     ),
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "user": "300/minute",          # global safety cap per staff user
+        "reservation_create": "10/minute",  # max 10 new reservations per minute
+        "order_create": "15/minute",        # max 15 new orders per minute
+    },
 }
 
 SIMPLE_JWT = {
