@@ -309,7 +309,14 @@ class OrderViewSet(viewsets.ModelViewSet):
             )
         item_ids = [i["menuItemId"] for i in order.items]
         menu_items = MenuItem.objects.filter(id__in=item_ids)
-        order.snapshot_prices = {str(m.id): m.price for m in menu_items}
+        menu_item_map = {str(m.id): m.price for m in menu_items}
+        missing = [str(i) for i in item_ids if str(i) not in menu_item_map]
+        if missing:
+            return Response(
+                {"error": f"Some menu items are no longer available: {', '.join(missing)}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        order.snapshot_prices = menu_item_map
         order.status = "sent"
         order.sent_at = timezone.now()
         order.save()

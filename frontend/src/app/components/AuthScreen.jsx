@@ -12,6 +12,7 @@ export function AuthScreen() {
   const [loading, setLoading] = useState(false)
   const [isMobile, setIsMobile] = useState(false)
   const pinInputRef = useRef(null)
+  const submittingRef = useRef(false)
 
   useEffect(() => {
     const checkMobile = () => {
@@ -47,6 +48,8 @@ export function AuthScreen() {
   }, [pin, loading])
 
   const submitPin = async (value) => {
+    if (submittingRef.current) return
+    submittingRef.current = true
     setLoading(true)
     try {
       const data = await login(value)
@@ -57,6 +60,7 @@ export function AuthScreen() {
       dispatch({ type: 'SHOW_TOAST', payload: { message: 'Incorrect PIN', type: 'error' } })
     } finally {
       setLoading(false)
+      submittingRef.current = false
     }
   }
 

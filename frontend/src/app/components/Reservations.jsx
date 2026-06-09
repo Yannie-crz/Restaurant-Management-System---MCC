@@ -263,7 +263,7 @@ export function Reservations() {
               onNoShow={() => noShow(res)}
               onCancel={() => cancel(res)}
               onEdit={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: { reservationId: res.id } } })}
-              onOrder={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'order', data: { tableId: res.tableIds[0] } } })}
+              onOrder={res.tableIds.length > 0 ? () => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'order', data: { tableId: res.tableIds[0] } } }) : undefined}
               canCancel={canCancel}
               isMobile={isMobile}
             />

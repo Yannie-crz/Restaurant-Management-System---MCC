@@ -971,7 +971,7 @@ export function FloorPlan() {
       dispatch({ type: 'ADD_RESERVATION', payload: mapped })
       dispatch({ type: 'SET_TABLE_STATUS', payload: { id: table.id, status: 'occupied' } })
       dispatch({ type: 'SHOW_TOAST', payload: { message: `Walk-in seated at ${table.label}`, type: 'success' } })
-      patchTable(table.id, { status: 'occupied' })
+      await patchTable(table.id, { status: 'occupied' })
     } catch (err) {
       handleApiError(dispatch, err)
     }
@@ -984,7 +984,7 @@ export function FloorPlan() {
       dispatch({ type: 'UPDATE_RESERVATION', payload: mapped })
       mapped.tableIds.forEach((id) => dispatch({ type: 'SET_TABLE_STATUS', payload: { id, status: 'occupied' } }))
       dispatch({ type: 'SHOW_TOAST', payload: { message: `${res.guestName} seated`, type: 'success' } })
-      mapped.tableIds.forEach((id) => patchTable(id, { status: 'occupied' }))
+      // backend /seat/ already updates table status server-side; no patchTable needed
     } catch (err) {
       handleApiError(dispatch, err)
     }
@@ -1007,7 +1007,7 @@ export function FloorPlan() {
     try {
       await api.post(`/tables/${table.id}/clear/`, {})
       dispatch({ type: 'SHOW_TOAST', payload: { message: `${table.label} cleared`, type: 'success' } })
-      patchTable(table.id, { status: 'available' })
+      // /clear/ endpoint handles table status server-side; no patchTable needed
     } catch (err) {
       handleApiError(dispatch, err)
     }
