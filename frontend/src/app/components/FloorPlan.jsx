@@ -702,19 +702,25 @@ function TablePopup({
     if (canCancel) actions.push(btn(<Unlock size={14} />, 'Unblock Table', () => onToggleBlock(table, 'available'), '#2ECC71'))
   }
 
+  const POPUP_W = 200
+  const estimatedH = 52 + actions.length * 38
+  const fitsBelow = y + 8 + estimatedH < window.innerHeight - 10
+  const popupLeft = Math.max(8, Math.min(x - POPUP_W / 2, window.innerWidth - POPUP_W - 8))
+  const popupTop = fitsBelow ? y + 8 : Math.max(8, y - estimatedH - 8)
+
   return (
     <div
       onClick={(e) => e.stopPropagation()}
       style={{
-        position: 'absolute',
-        left: Math.min(x, 500),
-        top: y + 8,
-        zIndex: 20,
+        position: 'fixed',
+        left: popupLeft,
+        top: popupTop,
+        zIndex: 400,
         background: '#1A1A1C',
         border: '1px solid rgba(255,255,255,0.12)',
         borderRadius: 10,
         padding: '6px',
-        minWidth: 190,
+        minWidth: POPUP_W,
         boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
       }}
     >
@@ -1362,8 +1368,8 @@ export function FloorPlan() {
               }}
               onClickLive={(e) => {
                 e.stopPropagation()
-                const dim = TABLE_DIMS[table.type]
-                setPopup({ tableId: table.id, x: table.x + dim.w / 2, y: table.y + dim.h })
+                const rect = e.currentTarget.getBoundingClientRect()
+                setPopup({ tableId: table.id, x: rect.left + rect.width / 2, y: rect.bottom })
               }}
             />
           )
