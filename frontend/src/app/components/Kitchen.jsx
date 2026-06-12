@@ -28,9 +28,10 @@ function ElapsedTime({ sentAt }) {
 
   if (!sentAt) return null
   const color = elapsed >= 20 ? '#E74C3C' : elapsed >= 10 ? '#E8A045' : 'rgba(255,255,255,0.35)'
+  const label = elapsed >= 60 ? `${Math.floor(elapsed / 60)}h ${elapsed % 60}m` : `${elapsed}m`
   return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 12, color, fontFamily: "'JetBrains Mono',monospace" }}>
-      <Clock size={12} />{elapsed}m
+      <Clock size={12} />{label}
     </span>
   )
 }

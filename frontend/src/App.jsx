@@ -217,6 +217,7 @@ function reducer(state, action) {
       return {
         ...state,
         auth: { role: action.payload.role, sessionStart: new Date().toISOString() },
+        ui: { ...state.ui, isLoading: true },
       }
     case 'LOGOUT':
       return {
@@ -506,7 +507,6 @@ export default function App() {
     if (!state.auth.role) return
     let active = true
     const load = async () => {
-      dispatch({ type: 'SET_LOADING', payload: true })
       try {
         const [tables, zones, reservations, menu, categories, orders, meta] = await Promise.all([
           api.get('/tables/'),
