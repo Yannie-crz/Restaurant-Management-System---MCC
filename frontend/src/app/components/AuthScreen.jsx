@@ -57,7 +57,6 @@ export function AuthScreen() {
     } catch {
       setError(true)
       setPin('')
-      dispatch({ type: 'SHOW_TOAST', payload: { message: 'Incorrect PIN', type: 'error' } })
     } finally {
       setLoading(false)
       submittingRef.current = false
@@ -156,13 +155,12 @@ export function AuthScreen() {
             <div
               key={i}
               style={{
-                width: i < 4 ? 16 : 12,
-                height: i < 4 ? 16 : 12,
+                width: 14,
+                height: 14,
                 borderRadius: '50%',
                 background: error ? '#E74C3C' : i < pin.length ? ACCENT : 'rgba(255,255,255,0.15)',
                 transition: 'all 0.15s ease-out',
                 transform: error ? 'scale(1.2)' : 'scale(1)',
-                opacity: i < 4 ? 1 : 0.6,
               }}
             />
           ))}
