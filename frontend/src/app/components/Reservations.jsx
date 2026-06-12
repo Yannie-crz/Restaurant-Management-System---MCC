@@ -89,7 +89,7 @@ function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel, i
   const { state } = useApp()
   const tableLabels = res.tableIds.map(id => state.layout.tables.find(t => t.id === id)?.label ?? id).join(', ')
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes()
-  const resMin = toMinutes(res.startTime)
+  const resMin = res.startTime ? toMinutes(res.startTime) : 0
   const isPast = res.date < TODAY || (res.date === TODAY && resMin < nowMin)
 
   return (
@@ -188,9 +188,16 @@ export function Reservations() {
       payload: {
         title: 'Cancel Reservation',
         message: `Cancel reservation for ${res.guestName}?`,
-        onConfirm: async () => {
+        select: {
+          options: [
+            { value: 'guest_called', label: 'Guest called to cancel' },
+            { value: 'staff_error', label: 'Staff error' },
+            { value: 'other', label: 'Other' },
+          ],
+        },
+        onConfirm: async (reason) => {
           try {
-            const updated = await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: 'guest_called' })
+            const updated = await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: reason ?? 'other' })
             const mapped = mapReservationFromApi(updated)
             dispatch({ type: 'UPDATE_RESERVATION', payload: mapped })
             res.tableIds.forEach((id) => dispatch({ type: 'SET_TABLE_STATUS', payload: { id, status: 'available' } }))

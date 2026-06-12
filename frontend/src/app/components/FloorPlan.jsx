@@ -752,6 +752,10 @@ export function FloorPlan() {
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
+  useEffect(() => {
+    setPopup(null)
+  }, [state.ui.editMode])
+
   const patchTable = async (id, payload) => {
     const apiPayload = {
       ...payload,

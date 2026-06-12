@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useApp, ROLE_LABELS } from '../../App'
-import { setAccessToken, setRefreshToken } from '../../apiClient'
+import { logout } from '../../apiClient'
 import { UtensilsCrossed, LayoutGrid, CalendarDays, BookOpen, ChefHat, Settings } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -70,9 +70,9 @@ export function TopNav() {
           {ROLE_LABELS[state.auth.role] ?? ''}
         </span>
         <button
-          onClick={() => {
-            setAccessToken(null)
-            setRefreshToken(null)
+          onClick={async () => {
+            const rt = sessionStorage.getItem('_rms_rt')
+            await logout(rt)
             dispatch({ type: 'LOGOUT' })
           }}
           style={{

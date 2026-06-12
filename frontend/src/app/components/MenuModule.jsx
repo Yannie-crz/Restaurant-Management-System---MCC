@@ -211,8 +211,10 @@ function CategorySection({ cat, canEdit, currency }) {
                           title: 'Delete Item',
                           message: `Delete "${item.name}"?`,
                           onConfirm: async () => {
-                            dispatch({ type: 'DELETE_MENU_ITEM', payload: item.id })
-                            try { await api.delete(`/menu/${item.id}/`) } catch (err) { handleApiError(dispatch, err) }
+                            try {
+                              await api.delete(`/menu/${item.id}/`)
+                              dispatch({ type: 'DELETE_MENU_ITEM', payload: item.id })
+                            } catch (err) { handleApiError(dispatch, err) }
                           },
                         },
                       })}

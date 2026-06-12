@@ -36,6 +36,7 @@ async function doRefresh() {
   if (!res.ok) throw new Error('Refresh failed')
   const data = await res.json()
   setAccessToken(data.access)
+  if (data.refresh) setRefreshToken(data.refresh)
   return data
 }
 
@@ -83,6 +84,41 @@ export const api = {
   patch: (path, body) => request('PATCH', path, body),
   put: (path, body) => request('PUT', path, body),
   delete: (path) => request('DELETE', path),
+}
+
+export async function downloadBlob(path) {
+  if (!_accessToken && _refreshToken) {
+    try {
+      if (!_refreshPromise) {
+        _refreshPromise = doRefresh().finally(() => { _refreshPromise = null })
+      }
+      await _refreshPromise
+    } catch {}
+  }
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'GET',
+    headers: { ...(_accessToken ? { Authorization: `Bearer ${_accessToken}` } : {}) },
+    credentials: 'include',
+  })
+  if (res.status === 401 && _refreshToken) {
+    try {
+      if (!_refreshPromise) {
+        _refreshPromise = doRefresh().finally(() => { _refreshPromise = null })
+      }
+      await _refreshPromise
+      return downloadBlob(path)
+    } catch {}
+  }
+  if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
+  return res.blob()
+}
+
+export async function logout(refreshTokenStr) {
+  try {
+    await api.post('/auth/logout/', { refresh: refreshTokenStr })
+  } catch {}
+  setAccessToken(null)
+  setRefreshToken(null)
 }
 
 export async function login(pin) {

@@ -130,6 +130,7 @@ const initialState = {
     toasts: [],
     confirmModal: null,
     infoModal: null,
+    isLoading: false,
   },
 }
 
@@ -363,7 +364,7 @@ function reducer(state, action) {
         orders: state.orders.map((o) =>
           tableIds.includes(o.tableId) &&
           (o.status === 'open' || o.status === 'sent' || o.status === 'preparing' || o.status === 'ready')
-            ? { ...o, status: 'served', servedAt: new Date().toISOString() }
+            ? { ...o, status: 'closed', servedAt: new Date().toISOString() }
             : o,
         ),
         reservations: state.reservations.map((r) =>
@@ -475,6 +476,8 @@ function reducer(state, action) {
       return { ...state, ui: { ...state.ui, infoModal: action.payload } }
     case 'CLOSE_INFO':
       return { ...state, ui: { ...state.ui, infoModal: null } }
+    case 'SET_LOADING':
+      return { ...state, ui: { ...state.ui, isLoading: action.payload } }
     case 'UPDATE_META':
       return { ...state, meta: { ...state.meta, ...action.payload } }
 
@@ -503,6 +506,7 @@ export default function App() {
     if (!state.auth.role) return
     let active = true
     const load = async () => {
+      dispatch({ type: 'SET_LOADING', payload: true })
       try {
         const [tables, zones, reservations, menu, categories, orders, meta] = await Promise.all([
           api.get('/tables/'),
@@ -538,6 +542,8 @@ export default function App() {
         })
       } catch (err) {
         handleApiError(dispatch, err)
+      } finally {
+        if (active) dispatch({ type: 'SET_LOADING', payload: false })
       }
     }
     load()
@@ -570,6 +576,12 @@ export default function App() {
         />
         {!state.auth.role ? (
           <AuthScreen />
+        ) : state.ui.isLoading ? (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', flexDirection: 'column', gap: 16 }}>
+            <div style={{ width: 32, height: 32, border: '3px solid rgba(255,255,255,0.08)', borderTopColor: '#E8A045', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} />
+            <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.35)', fontWeight: 300 }}>Loading...</span>
+            <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+          </div>
         ) : (
           <>
             <TopNav />
@@ -578,7 +590,7 @@ export default function App() {
               {state.ui.activeModule === 'reservations' && <Reservations />}
               {state.ui.activeModule === 'menu' && <MenuModule />}
               {state.ui.activeModule === 'kitchen' && <Kitchen />}
-              {state.ui.activeModule === 'settings' && <Settings />}
+              {state.ui.activeModule === 'settings' && state.auth.role === 'manager' && <Settings />}
             </div>
             <Drawer />
             <ToastStack />

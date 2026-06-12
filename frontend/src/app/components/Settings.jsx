@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useApp, handleApiError, TODAY } from '../../App'
-import { api, getAccessToken } from '../../apiClient'
+import { api, downloadBlob } from '../../apiClient'
 import { Settings as SettingsIcon, Download } from 'lucide-react'
 
 function Section({ title, children }) {
@@ -91,6 +91,8 @@ export function Settings() {
   const [slot, setSlot] = useState(String(state.meta.slotDuration))
   const [dirty, setDirty] = useState(false)
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+  const [exportStart, setExportStart] = useState(TODAY)
+  const [exportEnd, setExportEnd] = useState(TODAY)
   const canExport = state.auth.role === 'manager'
 
   useEffect(() => {
@@ -100,12 +102,21 @@ export function Settings() {
   }, [])
 
   const saveMeta = async () => {
+    const slotNum = parseInt(slot, 10)
+    if (isNaN(slotNum) || slotNum < 15) {
+      dispatch({ type: 'SHOW_TOAST', payload: { message: 'Slot duration must be at least 15 minutes', type: 'error' } })
+      return
+    }
+    if (openTime >= closeTime) {
+      dispatch({ type: 'SHOW_TOAST', payload: { message: 'Close time must be after open time', type: 'error' } })
+      return
+    }
     const payload = {
       restaurant_name: name,
       currency,
       open_time: openTime,
       close_time: closeTime,
-      slot_duration: parseInt(slot, 10),
+      slot_duration: slotNum,
       timezone: state.meta.timezone,
     }
     try {
@@ -115,7 +126,7 @@ export function Settings() {
         const created = await api.post('/meta/', payload)
         dispatch({ type: 'UPDATE_META', payload: { id: created.id } })
       }
-      dispatch({ type: 'UPDATE_META', payload: { restaurantName: name, currency, openTime, closeTime, slotDuration: parseInt(slot, 10) } })
+      dispatch({ type: 'UPDATE_META', payload: { restaurantName: name, currency, openTime, closeTime, slotDuration: slotNum } })
       setDirty(false)
       dispatch({ type: 'SHOW_TOAST', payload: { message: 'Settings saved', type: 'success' } })
     } catch (err) {
@@ -124,22 +135,18 @@ export function Settings() {
   }
 
   const exportCsv = async () => {
+    if (exportEnd < exportStart) {
+      dispatch({ type: 'SHOW_TOAST', payload: { message: 'End date must be on or after start date', type: 'error' } })
+      return
+    }
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'}/reservations/export_csv/?start=${TODAY}&end=${TODAY}`,
-        {
-          credentials: 'include',
-          headers: {
-            ...(getAccessToken() ? { Authorization: `Bearer ${getAccessToken()}` } : {}),
-          },
-        },
-      )
-      if (!res.ok) throw new Error('Failed to export CSV')
-      const blob = await res.blob()
+      const params = new URLSearchParams({ start: exportStart, end: exportEnd })
+      const blob = await downloadBlob(`/reservations/export_csv/?${params}`)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `tableos-reservations-${new Date().toISOString().split('T')[0]}.csv`
+      a.download = `tableos-reservations-${exportStart}-${exportEnd}.csv`
       a.click()
+      URL.revokeObjectURL(a.href)
       dispatch({ type: 'SHOW_TOAST', payload: { message: 'CSV exported', type: 'success' } })
     } catch (err) {
       handleApiError(dispatch, err)
@@ -204,11 +211,22 @@ export function Settings() {
         </Section>
 
         <Section title="Data Management">
-          <div style={{ padding: 16, display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            {canExport && (
-              <DangerBtn icon={<Download size={14} />} label="Export Reservations CSV" onClick={exportCsv} color="#E8A045" />
-            )}
-          </div>
+          {canExport && (
+            <>
+              <Field label="Export From" isMobile={isMobile}>
+                <input type="date" value={exportStart} onChange={e => setExportStart(e.target.value)} style={{ background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: isMobile ? '10px 12px' : '5px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif", width: isMobile ? '100%' : 180, boxSizing: 'border-box', minHeight: isMobile ? 44 : undefined }} />
+              </Field>
+              <Field label="Export To" isMobile={isMobile}>
+                <input type="date" value={exportEnd} onChange={e => setExportEnd(e.target.value)} style={{ background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: isMobile ? '10px 12px' : '5px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif", width: isMobile ? '100%' : 180, boxSizing: 'border-box', minHeight: isMobile ? 44 : undefined }} />
+              </Field>
+              <div style={{ padding: '12px 16px' }}>
+                <DangerBtn icon={<Download size={14} />} label="Export Reservations CSV" onClick={exportCsv} color="#E8A045" />
+              </div>
+            </>
+          )}
+          {!canExport && (
+            <div style={{ padding: 16, color: 'rgba(255,255,255,0.3)', fontSize: 13, fontWeight: 300 }}>Manager access required to export data.</div>
+          )}
         </Section>
 
         <Section title="System Info">

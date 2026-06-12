@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react'
-import { useApp, TODAY, computeEndTime, hasConflict, handleApiError, apiMappers } from '../../App'
+import { useState, useMemo, useEffect } from 'react'
+import { useApp, TODAY, toMinutes, computeEndTime, hasConflict, handleApiError, apiMappers } from '../../App'
 import { api } from '../../apiClient'
 import { X, AlertTriangle, Send, Save, Plus, Minus, Trash2 } from 'lucide-react'
 
@@ -47,7 +47,13 @@ function ReservationDrawer() {
   const [partySize, setPartySize] = useState(editingRes?.partySize ?? 2)
   const [date, setDate] = useState(editingRes?.date ?? TODAY)
   const [startTime, setStartTime] = useState(editingRes?.startTime ?? '19:00')
-  const [duration, setDuration] = useState(state.meta.slotDuration ?? 90)
+  const [duration, setDuration] = useState(() => {
+    if (editingRes && editingRes.startTime && editingRes.endTime) {
+      const diff = toMinutes(editingRes.endTime) - toMinutes(editingRes.startTime)
+      if (diff > 0) return diff
+    }
+    return state.meta.slotDuration ?? 90
+  })
   const [specialRequests, setSpecialRequests] = useState(editingRes?.specialRequests ?? '')
   const [allergies, setAllergies] = useState(editingRes?.allergies ?? [])
   const [addOns, setAddOns] = useState(editingRes?.addOns ?? [])
@@ -486,7 +492,13 @@ function OrderPanel() {
 export function Drawer() {
   const { state, dispatch } = useApp()
   const open = !!state.ui.drawerOpen
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 900
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 900)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
 
   return (
     <>

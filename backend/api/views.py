@@ -10,6 +10,16 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 from django.core.cache import cache
 
+
+def _csv_safe(value):
+    """Prevent CSV injection by prefixing formula-triggering characters."""
+    if value is None:
+        return ''
+    s = str(value)
+    if s and s[0] in ('=', '+', '-', '@', '|', '%'):
+        return "'" + s
+    return s
+
 from .models import Zone, Table, Category, MenuItem, Reservation, Order, RestaurantMeta, UserProfile
 from .serializers import (
     ZoneSerializer,
@@ -104,6 +114,9 @@ class RestaurantMetaViewSet(viewsets.ModelViewSet):
             raise ValidationError("Restaurant settings already exist. Use PATCH to update.")
         serializer.save()
 
+    def perform_destroy(self, instance):
+        raise ValidationError("Restaurant settings cannot be deleted. Use PATCH to update.")
+
 
 class ZoneViewSet(viewsets.ModelViewSet):
     queryset = Zone.objects.all()
@@ -146,7 +159,7 @@ class TableViewSet(viewsets.ModelViewSet):
     def clear(self, request, pk=None):
         table = self.get_object()
         Order.objects.filter(table=table, status__in=["open", "sent", "preparing", "ready"]).update(
-            status="served", served_at=timezone.now()
+            status="closed", served_at=timezone.now()
         )
         Reservation.objects.filter(tables=table, status="seated").update(status="completed")
         table.status = "available"
@@ -225,6 +238,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def seat(self, request, pk=None):
         reservation = self.get_object()
+        if reservation.status != "upcoming":
+            return Response(
+                {"error": f"Only upcoming reservations can be seated. Current status: {reservation.status}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         reservation.status = "seated"
         reservation.save()
         reservation.tables.update(status="occupied")
@@ -234,6 +252,11 @@ class ReservationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def no_show(self, request, pk=None):
         reservation = self.get_object()
+        if reservation.status != "upcoming":
+            return Response(
+                {"error": f"Only upcoming reservations can be marked no-show. Current status: {reservation.status}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         reservation.status = "no-show"
         reservation.save()
         reservation.tables.update(status="available")
@@ -274,23 +297,21 @@ class ReservationViewSet(viewsets.ModelViewSet):
             ["ID", "Guest", "Phone", "Party", "Tables", "Date", "Start", "End", "Status", "Allergies", "Notes"]
         )
         for r in qs:
-            # Safely escape JSON fields to prevent CSV injection
             allergies_str = '; '.join(r.allergies) if r.allergies else ''
-            special_requests = (r.special_requests or '').replace('\n', ' ').replace(',', ';')
-            
+            special_requests = (r.special_requests or '').replace('\n', ' ')
             writer.writerow(
                 [
                     r.id,
-                    r.guest_name,
-                    r.guest_phone,
+                    _csv_safe(r.guest_name),
+                    _csv_safe(r.guest_phone),
                     r.party_size,
-                    ",".join(t.label for t in r.tables.all()),
+                    _csv_safe(",".join(t.label for t in r.tables.all())),
                     r.date,
                     r.start_time,
                     r.end_time,
                     r.status,
-                    allergies_str,
-                    special_requests,
+                    _csv_safe(allergies_str),
+                    _csv_safe(special_requests),
                 ]
             )
         return response
@@ -335,13 +356,18 @@ class OrderViewSet(viewsets.ModelViewSet):
             return Response(
                 {"error": "Only open orders can be sent to kitchen."}, status=status.HTTP_400_BAD_REQUEST
             )
-        item_ids = [i.get("menuItemId") for i in order.items if i.get("menuItemId") is not None]
-        menu_items = MenuItem.objects.filter(id__in=item_ids)
-        menu_item_map = {str(m.id): m.price for m in menu_items}
-        missing = [str(i) for i in item_ids if str(i) not in menu_item_map]
-        if missing:
+        if not order.items:
             return Response(
-                {"error": f"Some menu items are no longer available: {', '.join(missing)}"},
+                {"error": "Cannot send an empty order to the kitchen."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        item_ids = [i.get("menuItemId") for i in order.items if i.get("menuItemId") is not None]
+        menu_items = MenuItem.objects.filter(id__in=item_ids, available=True)
+        menu_item_map = {str(m.id): m.price for m in menu_items}
+        unavailable = [str(i) for i in item_ids if str(i) not in menu_item_map]
+        if unavailable:
+            return Response(
+                {"error": f"Some items are no longer available: {', '.join(unavailable)}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         order.snapshot_prices = menu_item_map
@@ -357,6 +383,7 @@ class OrderViewSet(viewsets.ModelViewSet):
             "sent": "preparing",
             "preparing": "ready",
             "ready": "served",
+            "served": "closed",
         }
         next_status = transitions.get(order.status)
         if not next_status:
@@ -369,3 +396,16 @@ class OrderViewSet(viewsets.ModelViewSet):
         order.status = next_status
         order.save()
         return Response(OrderSerializer(order).data)
+
+
+class LogoutView(views.APIView):
+    """Blacklists the provided refresh token to invalidate the session."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        try:
+            token = RefreshToken(request.data.get("refresh", ""))
+            token.blacklist()
+        except Exception:
+            pass
+        return Response(status=status.HTTP_204_NO_CONTENT)

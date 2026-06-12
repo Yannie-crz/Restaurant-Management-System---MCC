@@ -35,10 +35,11 @@ function ElapsedTime({ sentAt }) {
   )
 }
 
-function OrderCard({ order, onAdvance, isMobile }) {
+function OrderCard({ order, onAdvance, onClose, isMobile }) {
   const { state } = useApp()
   const table = state.layout.tables.find(t => t.id === order.tableId)
   const next = NEXT_STATUS[order.status]
+  const canClose = order.status === 'served' && state.auth.role === 'manager'
   const shortId = String(order.id).slice(-6).toUpperCase()
   const sentTime = order.sentAt ? new Date(order.sentAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
 
@@ -94,6 +95,22 @@ function OrderCard({ order, onAdvance, isMobile }) {
           onMouseLeave={(e) => { e.currentTarget.style.opacity = '1' }}
         >
           {next.label} ▶
+        </button>
+      )}
+      {canClose && (
+        <button
+          onClick={() => onClose(order)}
+          style={{
+            width: '100%', marginTop: next ? 6 : 0, padding: isMobile ? '12px' : '8px',
+            border: '1px solid rgba(127,140,141,0.3)', borderRadius: 7, cursor: 'pointer',
+            background: 'rgba(127,140,141,0.08)', color: '#7F8C8D',
+            fontSize: 13, fontWeight: 500, fontFamily: "'DM Sans',sans-serif", transition: 'all 0.1s',
+            minHeight: isMobile ? 48 : undefined,
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.7' }}
+          onMouseLeave={(e) => { e.currentTarget.style.opacity = '1' }}
+        >
+          Close Order ✓
         </button>
       )}
     </div>
@@ -154,6 +171,16 @@ export function Kitchen() {
     }
   }
 
+  const closeOrder = async (order) => {
+    try {
+      const updated = await api.post(`/orders/${order.id}/advance_status/`, {})
+      dispatch({ type: 'UPDATE_ORDER', payload: mapOrderFromApi(updated) })
+      dispatch({ type: 'SHOW_TOAST', payload: { message: 'Order closed', type: 'success' } })
+    } catch (err) {
+      handleApiError(dispatch, err)
+    }
+  }
+
   const activeOrders = state.orders.filter(o => o.status !== 'closed')
   const kitchenActiveCount = activeOrders.filter(o => ['sent', 'preparing', 'ready'].includes(o.status)).length
 
@@ -204,7 +231,7 @@ export function Kitchen() {
               const orders = activeOrders.filter(o => o.status === activeTab).sort((a, b) => (a.sentAt ?? '').localeCompare(b.sentAt ?? ''))
               return orders.length === 0
                 ? <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.12)', paddingTop: 48, fontSize: 13 }}>No {col?.label.toLowerCase()} orders</div>
-                : orders.map(o => <OrderCard key={o.id} order={o} onAdvance={advance} isMobile />)
+                : orders.map(o => <OrderCard key={o.id} order={o} onAdvance={advance} onClose={closeOrder} isMobile />)
             })()}
           </div>
         </>
@@ -222,7 +249,7 @@ export function Kitchen() {
                   {orders.length === 0 ? (
                     <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.12)', paddingTop: 32, fontSize: 12 }}>Empty</div>
                   ) : (
-                    orders.map(o => <OrderCard key={o.id} order={o} onAdvance={advance} isMobile={false} />)
+                    orders.map(o => <OrderCard key={o.id} order={o} onAdvance={advance} onClose={closeOrder} isMobile={false} />)
                   )}
                 </div>
               </div>

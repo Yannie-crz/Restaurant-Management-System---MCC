@@ -1,13 +1,18 @@
+import { useState } from 'react'
 import { useApp } from '../../App'
 import { AlertTriangle, Info } from 'lucide-react'
 
 export function ConfirmModal() {
   const { state, dispatch } = useApp()
+  const [selectValue, setSelectValue] = useState(null)
   const modal = state.ui.confirmModal
   if (!modal) return null
 
-  const close = () => dispatch({ type: 'CLOSE_CONFIRM' })
-  const confirm = () => { modal.onConfirm(); close() }
+  const opts = modal.select?.options ?? null
+  const effectiveValue = opts ? (selectValue ?? opts[0]?.value ?? null) : null
+
+  const close = () => { setSelectValue(null); dispatch({ type: 'CLOSE_CONFIRM' }) }
+  const confirm = () => { modal.onConfirm(effectiveValue); close() }
 
   return (
     <div style={{
@@ -24,7 +29,21 @@ export function ConfirmModal() {
           </div>
           <h3 style={{ margin: 0, fontSize: 18, fontWeight: 500, color: '#F0F0F0' }}>{modal.title}</h3>
         </div>
-        <p style={{ margin: '0 0 24px', color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: 300, lineHeight: 1.5 }}>{modal.message}</p>
+        <p style={{ margin: opts ? '0 0 14px' : '0 0 24px', color: 'rgba(255,255,255,0.6)', fontSize: 14, fontWeight: 300, lineHeight: 1.5 }}>{modal.message}</p>
+        {opts && (
+          <select
+            value={effectiveValue ?? ''}
+            onChange={e => setSelectValue(e.target.value)}
+            style={{
+              width: '100%', marginBottom: 20, background: '#0D0D0F',
+              border: '1px solid rgba(255,255,255,0.12)', borderRadius: 7,
+              padding: '9px 10px', color: '#F0F0F0', fontSize: 13,
+              fontFamily: "'DM Sans',sans-serif", cursor: 'pointer',
+            }}
+          >
+            {opts.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        )}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <Btn onClick={close} variant="ghost">Cancel</Btn>
           <Btn onClick={confirm} variant="primary">Confirm</Btn>

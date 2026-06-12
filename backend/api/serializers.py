@@ -121,6 +121,12 @@ class ReservationSerializer(serializers.ModelSerializer):
         table_ids = [t.id for t in table_objs]
         exclude_id = self.instance.id if self.instance else None
 
+        if not self.instance and not self.partial and not table_ids:
+            raise serializers.ValidationError("At least one table must be selected.")
+
+        if start_time and end_time and end_time <= start_time:
+            raise serializers.ValidationError("End time must be after start time.")
+
         if not table_ids or not date or not start_time or not end_time:
             return data
 
