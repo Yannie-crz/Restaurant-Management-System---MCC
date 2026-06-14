@@ -400,12 +400,14 @@ class OrderViewSet(viewsets.ModelViewSet):
 
 class LogoutView(views.APIView):
     """Blacklists the provided refresh token to invalidate the session."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     def post(self, request):
-        try:
-            token = RefreshToken(request.data.get("refresh", ""))
-            token.blacklist()
-        except Exception:
-            pass
+        refresh_str = request.data.get("refresh", "")
+        if refresh_str:
+            try:
+                token = RefreshToken(refresh_str)
+                token.blacklist()
+            except Exception:
+                pass
         return Response(status=status.HTTP_204_NO_CONTENT)

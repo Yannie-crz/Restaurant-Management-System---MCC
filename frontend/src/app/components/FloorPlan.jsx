@@ -666,7 +666,15 @@ function TablePopup({
               payload: {
                 title: 'Cancel Booking',
                 message: `Cancel reservation for ${res.guestName}?`,
-                onConfirm: () => onCancelReservation(res),
+                select: {
+                  options: [
+                    { value: 'guest_request', label: 'Guest request' },
+                    { value: 'no_response', label: 'No response' },
+                    { value: 'overbooking', label: 'Overbooking' },
+                    { value: 'other', label: 'Other' },
+                  ],
+                },
+                onConfirm: (reason) => onCancelReservation(res, reason),
               },
             }),
           '#E74C3C',
@@ -1041,9 +1049,9 @@ export function FloorPlan() {
     }
   }
 
-  const handleCancelReservation = async (res) => {
+  const handleCancelReservation = async (res, reason) => {
     try {
-      const updated = await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: 'other' })
+      const updated = await api.post(`/reservations/${res.id}/cancel/`, { cancel_reason: reason ?? 'other' })
       const mapped = apiMappers.mapReservationFromApi(updated)
       dispatch({ type: 'UPDATE_RESERVATION', payload: mapped })
       mapped.tableIds.forEach((id) => dispatch({ type: 'SET_TABLE_STATUS', payload: { id, status: 'available' } }))

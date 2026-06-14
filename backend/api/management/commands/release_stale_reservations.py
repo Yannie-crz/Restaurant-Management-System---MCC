@@ -35,16 +35,20 @@ class Command(BaseCommand):
         now = timezone.now()
 
         stale = (
-            Reservation.objects.filter(status="upcoming")
+            Reservation.objects.filter(status="upcoming", date__lte=now.date())
             .prefetch_related("tables")
         )
 
         released = 0
         for res in stale:
-            end_dt = timezone.make_aware(
-                datetime.combine(res.date, res.end_time),
-                timezone.get_current_timezone(),
-            )
+            try:
+                end_dt = timezone.make_aware(
+                    datetime.combine(res.date, res.end_time),
+                    timezone.get_current_timezone(),
+                )
+            except Exception:
+                # Ambiguous or non-existent time during DST transition — skip and retry next cycle
+                continue
             if now > end_dt + grace:
                 res.status = "no-show"
                 res.save(update_fields=["status"])
