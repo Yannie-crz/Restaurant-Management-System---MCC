@@ -1,12 +1,24 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth.models import User
-from api.models import UserProfile, Zone, Table, Category, MenuItem, RestaurantMeta
+from api.models import UserProfile, Zone, Table, Category, MenuItem, RestaurantMeta, Reservation, Order
 
 
 class Command(BaseCommand):
     help = "Seed TableOS with initial setup data (users, menu, layout). Safe to re-run."
 
     def handle(self, *args, **kwargs):
+        # Remove legacy hardcoded demo reservations and their orders.
+        DEMO_NAMES = ["Santos, Maria", "Cruz, Roberto", "Reyes, Ana"]
+        demo_qs = Reservation.objects.filter(guest_name__in=DEMO_NAMES)
+        if demo_qs.exists():
+            Table.objects.filter(
+                reservations__in=demo_qs,
+                status__in=["reserved", "occupied"],
+            ).update(status="available")
+            Order.objects.filter(reservation__in=demo_qs).delete()
+            deleted, _ = demo_qs.delete()
+            self.stdout.write(f"  Removed {deleted} legacy demo reservation(s).")
+
         for username, role, password, pin in [
             ("admin", "manager", "admin1234", "1234"),
             ("manager", "manager", "mgr5678", "5678"),
