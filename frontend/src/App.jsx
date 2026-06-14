@@ -327,6 +327,8 @@ function reducer(state, action) {
       return { ...state, layout: { ...state.layout, ...snap, historyIndex: idx } }
     }
 
+    case 'SET_RESERVATIONS':
+      return { ...state, reservations: action.payload }
     case 'ADD_RESERVATION':
       return { ...state, reservations: [...state.reservations, action.payload] }
     case 'UPDATE_RESERVATION':

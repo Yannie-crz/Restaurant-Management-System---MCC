@@ -155,6 +155,21 @@ export function Reservations() {
     return () => window.removeEventListener('resize', onResize)
   }, [])
 
+  useEffect(() => {
+    let active = true
+    const refresh = async () => {
+      try {
+        const data = await api.get('/reservations/')
+        if (!active) return
+        dispatch({ type: 'SET_RESERVATIONS', payload: data.map(mapReservationFromApi) })
+      } catch (err) {
+        handleApiError(dispatch, err, { silent: true })
+      }
+    }
+    refresh()
+    return () => { active = false }
+  }, [])
+
   const filtered = useMemo(() => {
     let list = state.reservations.filter(r => r.date === filterDate)
     if (filterStatus !== 'all') list = list.filter(r => r.status === filterStatus)
