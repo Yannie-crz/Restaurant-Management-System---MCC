@@ -109,7 +109,7 @@ export const handleApiError = (dispatch, error, options = {}) => {
 const initialState = {
   meta: {
     id: null,
-    restaurantName: 'TableOS Demo',
+    restaurantName: '',
     currency: '₱',
     openTime: '10:00',
     closeTime: '23:00',
@@ -162,7 +162,7 @@ const trimTime = (t) => (t ? t.slice(0, 5) : t)
 
 const mapReservationFromApi = (r) => ({
   id: r.id,
-  guestName: r.guest_name,
+  guestName: r.guest_name ?? '',
   guestPhone: r.guest_phone ?? '',
   partySize: r.party_size,
   tableIds: r.table_ids ?? [],
