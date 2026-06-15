@@ -26,8 +26,15 @@ class Command(BaseCommand):
             ("kitchen", "waiter", "kitch999", "9999"),
         ]:
             user, created = User.objects.get_or_create(username=username)
+            needs_save = created
             if created:
                 user.set_password(password)
+            # Ensure the admin account can always access Django admin
+            if username == "admin" and not (user.is_staff and user.is_superuser):
+                user.is_staff = True
+                user.is_superuser = True
+                needs_save = True
+            if needs_save:
                 user.save()
             profile, _ = UserProfile.objects.get_or_create(user=user, defaults={"role": role, "pin": pin})
             if profile.role != role or profile.pin != pin:
