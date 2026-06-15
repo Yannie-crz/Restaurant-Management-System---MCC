@@ -1,14 +1,11 @@
 """
 Management command: release_stale_reservations
 
-Marks overdue 'upcoming' reservations as 'no-show' and frees their tables.
-Run this on a schedule (e.g. every 15 minutes via Render Cron Job):
+- upcoming reservations 30+ min past end_time → no-show, tables freed
+- seated reservations 30+ min past end_time   → completed, tables freed
 
+Run on a schedule (every 15 min via Render Cron Job):
   python manage.py release_stale_reservations
-
-or with a custom grace period in minutes:
-
-  python manage.py release_stale_reservations --grace 20
 """
 
 from datetime import datetime, timedelta
@@ -20,7 +17,7 @@ from api.models import Reservation
 
 
 class Command(BaseCommand):
-    help = "Mark overdue upcoming reservations as no-show and free their tables"
+    help = "Auto-release overdue upcoming and seated reservations"
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -33,9 +30,13 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         grace = timedelta(minutes=options["grace"])
         now = timezone.now()
+        tz = timezone.get_current_timezone()
 
         stale = (
-            Reservation.objects.filter(status="upcoming", date__lte=now.date())
+            Reservation.objects.filter(
+                status__in=["upcoming", "seated"],
+                date__lte=now.date(),
+            )
             .prefetch_related("tables")
         )
 
@@ -43,21 +44,27 @@ class Command(BaseCommand):
         for res in stale:
             try:
                 end_dt = timezone.make_aware(
-                    datetime.combine(res.date, res.end_time),
-                    timezone.get_current_timezone(),
+                    datetime.combine(res.date, res.end_time), tz
                 )
             except Exception:
-                # Ambiguous or non-existent time during DST transition — skip and retry next cycle
                 continue
-            if now > end_dt + grace:
+            if now <= end_dt + grace:
+                continue
+
+            if res.status == "upcoming":
                 res.status = "no-show"
-                res.save(update_fields=["status"])
-                res.tables.filter(status__in=["reserved", "occupied"]).update(status="available")
-                released += 1
-                self.stdout.write(
-                    f"  Released: #{res.id} {res.guest_name} ({res.date} {res.start_time}–{res.end_time})"
-                )
+                label = "no-show"
+            else:
+                res.status = "completed"
+                label = "completed"
+
+            res.save(update_fields=["status"])
+            res.tables.filter(status__in=["reserved", "occupied"]).update(status="available")
+            released += 1
+            self.stdout.write(
+                f"  {label}: #{res.id} {res.guest_name} ({res.date} {res.start_time}–{res.end_time})"
+            )
 
         self.stdout.write(
-            self.style.SUCCESS(f"Done — {released} stale reservation(s) released.")
+            self.style.SUCCESS(f"Done — {released} reservation(s) auto-released.")
         )
