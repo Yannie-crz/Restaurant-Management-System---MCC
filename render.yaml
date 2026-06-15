@@ -38,6 +38,24 @@ services:
           name: tableos-db
           property: connectionString
 
+  - type: cron
+    name: tableos-release-stale
+    runtime: python
+    plan: free
+    schedule: "*/15 * * * *"
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && python manage.py release_stale_reservations --grace 30
+    envVars:
+      - key: SECRET_KEY
+        fromService:
+          name: tableos-backend
+          type: web
+          envVarKey: SECRET_KEY
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tableos-db
+          property: connectionString
+
 databases:
   - name: tableos-db
     databaseName: tableos
