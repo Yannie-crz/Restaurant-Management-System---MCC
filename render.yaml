@@ -44,7 +44,7 @@ services:
     plan: free
     schedule: "*/15 * * * *"
     buildCommand: cd backend && pip install -r requirements.txt
-    startCommand: cd backend && python manage.py release_stale_reservations --grace 30
+    startCommand: cd backend && python manage.py release_stale_reservations
     envVars:
       - key: SECRET_KEY
         fromService:
