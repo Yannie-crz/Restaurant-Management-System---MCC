@@ -144,7 +144,7 @@ export function Settings() {
       const blob = await downloadBlob(`/reservations/export_csv/?${params}`)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `tableos-reservations-${exportStart}-${exportEnd}.csv`
+      a.download = `mcc-reservations-${exportStart}-${exportEnd}.csv`
       a.click()
       URL.revokeObjectURL(a.href)
       dispatch({ type: 'SHOW_TOAST', payload: { message: 'CSV exported', type: 'success' } })

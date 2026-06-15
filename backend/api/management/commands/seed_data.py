@@ -4,7 +4,7 @@ from api.models import UserProfile, Zone, Table, Category, MenuItem, RestaurantM
 
 
 class Command(BaseCommand):
-    help = "Seed TableOS with initial setup data (users, menu, layout). Safe to re-run."
+    help = "Seed MCC with initial setup data (users, menu, layout). Safe to re-run."
 
     def handle(self, *args, **kwargs):
         # Remove legacy hardcoded demo reservations and their orders.

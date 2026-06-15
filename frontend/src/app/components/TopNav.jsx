@@ -30,7 +30,7 @@ export function TopNav() {
       {/* Logo */}
       <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 8, marginRight: isMobile ? 16 : 32, flexShrink: 0 }}>
         <UtensilsCrossed size={isMobile ? 18 : 20} color="#E8A045" />
-        <span style={{ fontWeight: 500, fontSize: isMobile ? 16 : 18, color: '#F0F0F0', letterSpacing: '-0.3px', display: isMobile ? 'none' : 'inline' }}>TableOS</span>
+        <span style={{ fontWeight: 500, fontSize: isMobile ? 16 : 18, color: '#F0F0F0', letterSpacing: '-0.3px', display: isMobile ? 'none' : 'inline' }}>MCC</span>
       </div>
 
       {/* Nav items */}

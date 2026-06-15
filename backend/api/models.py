@@ -25,7 +25,7 @@ class UserProfile(models.Model):
 
 
 class RestaurantMeta(models.Model):
-    restaurant_name = models.CharField(max_length=120, default="TableOS Demo")
+    restaurant_name = models.CharField(max_length=120, default="MCC Restaurant")
     currency = models.CharField(max_length=5, default="₱")
     open_time = models.TimeField(default="10:00")
     close_time = models.TimeField(default="23:00")
