@@ -1,3 +1,6 @@
+import { mockRequest, mockDownloadBlob } from './mockApiClient'
+
+const MOCK = import.meta.env.VITE_API_MOCK === 'true'
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
 const RT_KEY = '_rms_rt'
 
@@ -27,6 +30,7 @@ function authHeaders() {
 }
 
 async function doRefresh() {
+  if (MOCK) return mockRequest('POST', '/auth/token/refresh/', { refresh: _refreshToken })
   const res = await fetch(`${BASE}/auth/token/refresh/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -41,6 +45,7 @@ async function doRefresh() {
 }
 
 async function request(method, path, body = null, _retry = false) {
+  if (MOCK) return mockRequest(method, path, body)
   try {
     const res = await fetch(`${BASE}${path}`, {
       method,
@@ -87,6 +92,7 @@ export const api = {
 }
 
 export async function downloadBlob(path) {
+  if (MOCK) return mockDownloadBlob(path)
   if (!_accessToken && _refreshToken) {
     try {
       if (!_refreshPromise) {

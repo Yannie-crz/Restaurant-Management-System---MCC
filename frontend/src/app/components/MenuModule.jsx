@@ -140,21 +140,47 @@ function CategorySection({ cat, canEdit, currency }) {
         <span style={{ fontSize: 14, fontWeight: 500, color: '#F0F0F0', flex: 1 }}>{cat.name}</span>
         <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>{items.length} items</span>
         {canEdit && (
-          <button
-            onClick={async (e) => {
-              e.stopPropagation()
-              const nextVisible = !cat.visible
-              dispatch({ type: 'UPDATE_MENU_CATEGORY', payload: { id: cat.id, visible: nextVisible } })
-              try {
-                await api.patch(`/categories/${cat.id}/`, { visible: nextVisible })
-              } catch (err) {
-                handleApiError(dispatch, err)
-              }
-            }}
-            style={{ ...iconBtnStyle, color: cat.visible ? '#2ECC71' : 'rgba(255,255,255,0.2)' }}
-          >
-            {cat.visible ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
-          </button>
+          <>
+            <button
+              onClick={async (e) => {
+                e.stopPropagation()
+                const nextVisible = !cat.visible
+                dispatch({ type: 'UPDATE_MENU_CATEGORY', payload: { id: cat.id, visible: nextVisible } })
+                try {
+                  await api.patch(`/categories/${cat.id}/`, { visible: nextVisible })
+                } catch (err) {
+                  handleApiError(dispatch, err)
+                }
+              }}
+              style={{ ...iconBtnStyle, color: cat.visible ? '#2ECC71' : 'rgba(255,255,255,0.2)' }}
+            >
+              {cat.visible ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                dispatch({
+                  type: 'SHOW_CONFIRM',
+                  payload: {
+                    title: 'Delete Category',
+                    message: `Delete "${cat.name}"? All ${items.length} item(s) in this category will also be deleted.`,
+                    onConfirm: async () => {
+                      try {
+                        await api.delete(`/categories/${cat.id}/`)
+                        dispatch({ type: 'DELETE_MENU_CATEGORY', payload: cat.id })
+                        items.forEach(i => dispatch({ type: 'DELETE_MENU_ITEM', payload: i.id }))
+                      } catch (err) {
+                        handleApiError(dispatch, err)
+                      }
+                    },
+                  },
+                })
+              }}
+              style={{ ...iconBtnStyle, color: '#E74C3C55' }}
+            >
+              <Trash2 size={14} />
+            </button>
+          </>
         )}
       </div>
       {open && (
