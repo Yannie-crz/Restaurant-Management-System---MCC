@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useApp, TODAY, toMinutes, handleApiError, apiMappers } from '../../App'
+import { useApp, useIsMobile, TODAY, toMinutes, handleApiError, apiMappers } from '../../App'
 import { api } from '../../apiClient'
-import { CalendarDays, Filter, UserCheck, XCircle, Edit2, ShoppingBag, AlertTriangle } from 'lucide-react'
+import { CalendarDays, Filter, UserCheck, XCircle, Edit2, ShoppingBag, AlertTriangle, CreditCard, ShieldCheck, Clock, CheckCircle2, X } from 'lucide-react'
 
 const STATUS_BADGE = {
   upcoming: { bg: 'rgba(59,139,212,0.15)', color: '#3B8BD4' },
@@ -23,14 +23,241 @@ function AllergyPills({ allergies }) {
   </span>
 }
 
+function PaymentBadge({ res, onPay }) {
+  const isPaid = res.paymentStatus === 'paid'
+  const amount = res.depositAmount || 250
+  if (isPaid) {
+    return (
+      <span
+        title={`Paid via ${res.paymentMethod || 'Online'} (Ref: ${res.paymentReference || 'N/A'})`}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          background: 'rgba(46,204,113,0.15)',
+          color: '#2ECC71',
+          padding: '2px 8px',
+          borderRadius: 20,
+          fontSize: 11,
+          fontWeight: 500,
+        }}
+      >
+        <ShieldCheck size={11} />
+        ₱{amount} {(res.paymentMethod || 'PAID').toUpperCase()}
+      </span>
+    )
+  }
+  return (
+    <span
+      onClick={onPay}
+      title="Click to process online deposit payment"
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 4,
+        background: 'rgba(232,160,69,0.15)',
+        color: '#E8A045',
+        padding: '2px 8px',
+        borderRadius: 20,
+        fontSize: 11,
+        fontWeight: 500,
+        cursor: onPay ? 'pointer' : 'default',
+        border: '1px solid rgba(232,160,69,0.3)',
+      }}
+    >
+      <Clock size={11} />
+      Deposit: ₱{amount}
+    </span>
+  )
+}
+
+function OnlinePaymentModal({ reservation, onClose, onSuccess }) {
+  const [method, setMethod] = useState('gcash')
+  const [accountNumber, setAccountNumber] = useState('0917-829-4102')
+  const [isProcessing, setIsProcessing] = useState(false)
+  const deposit = reservation?.depositAmount || 250
+
+  const handlePay = async () => {
+    setIsProcessing(true)
+    try {
+      const ref = `${method.toUpperCase()}-${Date.now().toString().slice(-6)}`
+      const updated = await api.post(`/reservations/${reservation.id}/pay/`, {
+        deposit_amount: deposit,
+        payment_method: method,
+        payment_reference: ref,
+      })
+      onSuccess(updated)
+    } catch (err) {
+      alert(err?.message || 'Payment processing failed')
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  if (!reservation) return null
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 600,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'rgba(0,0,0,0.75)',
+        backdropFilter: 'blur(5px)',
+      }}
+      onClick={onClose}
+    >
+      <div
+        style={{
+          background: '#161618',
+          border: '1px solid rgba(255,255,255,0.12)',
+          borderRadius: 14,
+          padding: 24,
+          maxWidth: 440,
+          width: '92%',
+          boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ background: 'rgba(232,160,69,0.15)', borderRadius: 8, padding: 8 }}>
+              <CreditCard size={18} color="#E8A045" />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 500, color: '#F0F0F0' }}>Online Reservation Payment</h3>
+              <p style={{ margin: 0, fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Pay holding deposit to confirm waiting reservation</p>
+            </div>
+          </div>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.4)', padding: 4 }}>
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Reservation summary */}
+        <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '12px 14px', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>Guest Name</span>
+            <span style={{ fontSize: 13, fontWeight: 500, color: '#F0F0F0' }}>{reservation.guestName}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+            <span style={{ fontSize: 13, color: 'rgba(255,255,255,0.6)' }}>Date & Slot</span>
+            <span style={{ fontSize: 13, fontFamily: "'JetBrains Mono',monospace", color: '#F0F0F0' }}>{reservation.date} • {reservation.startTime}</span>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 8, marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: '#E8A045' }}>Required Deposit</span>
+            <span style={{ fontSize: 16, fontWeight: 700, color: '#E8A045', fontFamily: "'JetBrains Mono',monospace" }}>₱{deposit}.00</span>
+          </div>
+        </div>
+
+        {/* Payment Gateway Options */}
+        <div style={{ marginBottom: 16 }}>
+          <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 6 }}>Select Payment Channel</label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 6 }}>
+            {[
+              { id: 'gcash', label: 'GCash' },
+              { id: 'maya', label: 'Maya' },
+              { id: 'card', label: 'Credit Card' },
+            ].map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setMethod(p.id)}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  background: method === p.id ? 'rgba(232,160,69,0.2)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${method === p.id ? '#E8A045' : 'rgba(255,255,255,0.08)'}`,
+                  color: method === p.id ? '#E8A045' : 'rgba(255,255,255,0.6)',
+                  textAlign: 'center',
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Channel Details Input */}
+        <div style={{ marginBottom: 20 }}>
+          <label style={{ fontSize: 12, color: 'rgba(255,255,255,0.5)', display: 'block', marginBottom: 6 }}>
+            {method === 'card' ? 'Card Number (Simulated Checkout)' : `${method.toUpperCase()} Mobile Number`}
+          </label>
+          <input
+            value={accountNumber}
+            onChange={(e) => setAccountNumber(e.target.value)}
+            placeholder={method === 'card' ? '4111 2222 3333 4444' : '0917-XXX-XXXX'}
+            style={{
+              width: '100%',
+              background: '#0D0D0F',
+              border: '1px solid rgba(255,255,255,0.12)',
+              borderRadius: 8,
+              padding: '9px 12px',
+              color: '#F0F0F0',
+              fontSize: 13,
+              fontFamily: "'JetBrains Mono',monospace",
+              outline: 'none',
+              boxSizing: 'border-box',
+            }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          <button
+            onClick={onClose}
+            disabled={isProcessing}
+            style={{
+              padding: '8px 16px',
+              border: '1px solid rgba(255,255,255,0.1)',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'none',
+              color: 'rgba(255,255,255,0.5)',
+              fontSize: 13,
+              fontFamily: "'DM Sans',sans-serif",
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handlePay}
+            disabled={isProcessing}
+            style={{
+              padding: '8px 20px',
+              border: 'none',
+              borderRadius: 8,
+              cursor: isProcessing ? 'wait' : 'pointer',
+              background: '#E8A045',
+              color: '#0D0D0F',
+              fontSize: 13,
+              fontWeight: 500,
+              fontFamily: "'DM Sans',sans-serif",
+            }}
+          >
+            {isProcessing ? 'Processing...' : `Authorize & Pay ₱${deposit}`}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function GanttChart({ reservations, tables, openTime, closeTime }) {
   const parseHHMM = (s, dh, dm) => {
     const [h, m] = (s || '').split(':').map(Number)
     return (Number.isFinite(h) ? h : dh) * 60 + (Number.isFinite(m) ? m : dm)
   }
   const OPEN = parseHHMM(openTime, 10, 0)
-  const CLOSE = parseHHMM(closeTime, 23, 0)
-  const TOTAL = CLOSE - OPEN || 1
+  let rawClose = parseHHMM(closeTime, 23, 0)
+  if (rawClose <= OPEN) rawClose += 24 * 60
+  const CLOSE = rawClose
+  const TOTAL = Math.max(60, CLOSE - OPEN)
 
   const pct = (t) => Math.max(0, Math.min(100, (toMinutes(t) - OPEN) / TOTAL * 100))
   const width = (s, e) => Math.max(1, pct(e) - pct(s))
@@ -85,7 +312,7 @@ function GanttChart({ reservations, tables, openTime, closeTime }) {
   )
 }
 
-function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel, isMobile }) {
+function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, onPay, canCancel, isMobile }) {
   const { state } = useApp()
   const tableLabels = res.tableIds.map(id => state.layout.tables.find(t => t.id === id)?.label ?? id).join(', ')
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes()
@@ -100,8 +327,9 @@ function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel, i
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
           <span style={{ fontSize: isMobile ? 13 : 14, fontWeight: 500, color: '#F0F0F0' }}>{res.guestName}</span>
           <StatusBadge status={res.status} />
+          <PaymentBadge res={res} onPay={res.status === 'upcoming' && res.paymentStatus !== 'paid' ? onPay : undefined} />
           {res.allergies?.length > 0 && <AlertTriangle size={13} color="#E74C3C" />}
-          {res.addOns.length > 0 && <span style={{ fontSize: 10, color: '#E8A045' }}>🎂</span>}
+          {res.addOns.length > 0 && <span style={{ fontSize: 10, color: '#E8A045', background: 'rgba(232,160,69,0.15)', padding: '1px 5px', borderRadius: 4, fontWeight: 500 }}>+Extra</span>}
         </div>
         <div style={{ display: 'flex', gap: isMobile ? 6 : 12, fontSize: isMobile ? 11 : 12, color: 'rgba(255,255,255,0.4)', fontWeight: 300, flexWrap: 'wrap' }}>
           <span style={{ fontFamily: "'JetBrains Mono',monospace" }}>{tableLabels}</span>
@@ -111,6 +339,9 @@ function ResRow({ res, onSeat, onNoShow, onCancel, onEdit, onOrder, canCancel, i
         </div>
       </div>
       <div style={{ display: 'flex', gap: 4, flexShrink: 0, flexWrap: isMobile ? 'wrap' : 'nowrap', width: isMobile ? '100%' : 'auto' }}>
+        {res.status === 'upcoming' && res.paymentStatus !== 'paid' && (
+          <ActionBtn icon={<CreditCard size={13} />} label="Pay Deposit" onClick={onPay} color="#E8A045" />
+        )}
         {res.status === 'upcoming' && (
           <ActionBtn icon={<UserCheck size={13} />} label="Seat Now" onClick={onSeat} color="#2ECC71" />
         )}
@@ -144,16 +375,11 @@ export function Reservations() {
   const [filterDate, setFilterDate] = useState(TODAY)
   const [filterStatus, setFilterStatus] = useState('all')
   const [sortBy, setSortBy] = useState('time')
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+  const [payingRes, setPayingRes] = useState(null)
+  const isMobile = useIsMobile(900)
   const canCancel = state.auth.role === 'manager'
   const canCreate = state.auth.role === 'manager' || state.auth.role === 'waiter'
   const { mapReservationFromApi } = apiMappers
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 900)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
 
   useEffect(() => {
     let active = true
@@ -238,60 +464,86 @@ export function Reservations() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden', background: '#0D0D0F' }}>
       {/* Header */}
-      <div style={{ padding: '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.07)', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-        <CalendarDays size={18} color="#E8A045" />
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>Reservations</h2>
-        <div style={{ flex: 1 }} />
-        {canCreate && (
-          <button onClick={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: {} } })} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#E8A045', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#0D0D0F', fontSize: 13, fontWeight: 500, fontFamily: "'DM Sans',sans-serif" }}>
-            + New Reservation
-          </button>
-        )}
+      <div style={{ padding: '14px 20px', borderBottom: '1px solid rgba(255,255,255,0.07)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto', width: '100%', display: 'flex', alignItems: 'center', gap: 12 }}>
+          <CalendarDays size={18} color="#E8A045" />
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>Reservations</h2>
+          <div style={{ flex: 1 }} />
+          {canCreate && (
+            <button onClick={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: {} } })} style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#E8A045', border: 'none', borderRadius: 8, padding: '7px 14px', cursor: 'pointer', color: '#0D0D0F', fontSize: 13, fontWeight: 500, fontFamily: "'DM Sans',sans-serif" }}>
+              + New Reservation
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filters */}
-      <div style={{ padding: isMobile ? '10px 12px' : '10px 20px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0, flexWrap: 'wrap' }}>
-        {!isMobile && <Filter size={14} color="rgba(255,255,255,0.3)" />}
-        <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: '#F0F0F0', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 120 : 'auto', flex: isMobile ? 1 : 'none' }} />
-        <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: 'rgba(255,255,255,0.7)', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 100 : 'auto', flex: isMobile ? 1 : 'none' }}>
-          <option value="all">All Status</option>
-          <option value="upcoming">Upcoming</option>
-          <option value="seated">Seated</option>
-          <option value="completed">Completed</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="no-show">No-show</option>
-        </select>
-        <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: 'rgba(255,255,255,0.7)', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 100 : 'auto', flex: isMobile ? 1 : 'none' }}>
-          <option value="time">Sort: Time</option>
-          <option value="name">Sort: Name</option>
-        </select>
-        <span style={{ marginLeft: isMobile ? 0 : 'auto', fontSize: 11, color: 'rgba(255,255,255,0.3)', width: isMobile ? '100%' : 'auto', textAlign: isMobile ? 'center' : 'right' }}>{filtered.length} reservations</span>
+      <div style={{ padding: isMobile ? '10px 12px' : '10px 20px', borderBottom: '1px solid rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+        <div style={{ maxWidth: 1280, margin: '0 auto', width: '100%', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {!isMobile && <Filter size={14} color="rgba(255,255,255,0.3)" />}
+          <input type="date" value={filterDate} onChange={e => setFilterDate(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: '#F0F0F0', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 120 : 'auto', flex: isMobile ? 1 : 'none' }} />
+          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: 'rgba(255,255,255,0.7)', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 100 : 'auto', flex: isMobile ? 1 : 'none' }}>
+            <option value="all">All Status</option>
+            <option value="upcoming">Upcoming</option>
+            <option value="seated">Seated</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="no-show">No-show</option>
+          </select>
+          <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ background: '#161618', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 6, padding: '5px 8px', color: 'rgba(255,255,255,0.7)', fontSize: isMobile ? 12 : 13, fontFamily: "'DM Sans',sans-serif", cursor: 'pointer', minWidth: isMobile ? 100 : 'auto', flex: isMobile ? 1 : 'none' }}>
+            <option value="time">Sort: Time</option>
+            <option value="name">Sort: Name</option>
+          </select>
+          <span style={{ marginLeft: isMobile ? 0 : 'auto', fontSize: 11, color: 'rgba(255,255,255,0.3)', width: isMobile ? '100%' : 'auto', textAlign: isMobile ? 'center' : 'right' }}>{filtered.length} reservations</span>
+        </div>
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto' }}>
-        {/* Gantt */}
-        {filterDate === TODAY && !isMobile && <GanttChart reservations={state.reservations} tables={state.layout.tables} openTime={state.meta.openTime} closeTime={state.meta.closeTime} />}
+        <div style={{ maxWidth: 1280, margin: '0 auto', width: '100%', padding: '0 12px' }}>
+          {/* Gantt */}
+          {filterDate === TODAY && !isMobile && <GanttChart reservations={state.reservations} tables={state.layout.tables} openTime={state.meta.openTime} closeTime={state.meta.closeTime} />}
 
-        {/* List */}
-        {filtered.length === 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 200, gap: 8, color: 'rgba(255,255,255,0.25)' }}>
-            <CalendarDays size={36} />
-            <p style={{ fontWeight: 300 }}>No reservations for this date</p>
-          </div>
-        ) : (
-          filtered.map(res => (
-            <ResRow key={res.id} res={res}
-              onSeat={() => seat(res)}
-              onNoShow={() => noShow(res)}
-              onCancel={() => cancel(res)}
-              onEdit={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: { reservationId: res.id } } })}
-              onOrder={res.tableIds.length > 0 ? () => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'order', data: { tableId: res.tableIds[0] } } }) : undefined}
-              canCancel={canCancel}
-              isMobile={isMobile}
-            />
-          ))
-        )}
+          {/* List */}
+          {filtered.length === 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 200, gap: 8, color: 'rgba(255,255,255,0.25)' }}>
+              <CalendarDays size={36} />
+              <p style={{ fontWeight: 300 }}>No reservations for this date</p>
+            </div>
+          ) : (
+            filtered.map(res => (
+              <ResRow key={res.id} res={res}
+                onSeat={() => seat(res)}
+                onNoShow={() => noShow(res)}
+                onCancel={() => cancel(res)}
+                onEdit={() => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'reservation', data: { reservationId: res.id } } })}
+                onOrder={res.tableIds.length > 0 ? () => dispatch({ type: 'OPEN_DRAWER', payload: { type: 'order', data: { tableId: res.tableIds[0] } } }) : undefined}
+                onPay={() => setPayingRes(res)}
+                canCancel={canCancel}
+                isMobile={isMobile}
+              />
+            ))
+          )}
+        </div>
       </div>
+
+      {payingRes && (
+        <OnlinePaymentModal
+          reservation={payingRes}
+          onClose={() => setPayingRes(null)}
+          onSuccess={(updated) => {
+            const mapped = mapReservationFromApi(updated)
+            dispatch({ type: 'UPDATE_RESERVATION', payload: mapped })
+            dispatch({
+              type: 'SHOW_TOAST',
+              payload: {
+                message: `Deposit of ₱${mapped.depositAmount} confirmed via ${(mapped.paymentMethod || 'online').toUpperCase()} (Ref: ${mapped.paymentReference})`,
+                type: 'success',
+              },
+            })
+            setPayingRes(null)
+          }}
+        />
+      )}
     </div>
   )
 }

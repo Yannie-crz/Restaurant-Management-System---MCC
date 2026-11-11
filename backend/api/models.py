@@ -31,7 +31,7 @@ class UserProfile(models.Model):
 
 # INHERITANCE
 class RestaurantMeta(models.Model):
-    restaurant_name = models.CharField(max_length=120, default="MCC Restaurant")
+    restaurant_name = models.CharField(max_length=120, default="TableOS Bistro")
     currency = models.CharField(max_length=5, default="₱")
     open_time = models.TimeField(default="10:00")
     close_time = models.TimeField(default="23:00")
@@ -167,6 +167,20 @@ class Reservation(models.Model):
     allergies = models.JSONField(default=list)
     add_ons = models.JSONField(default=list)
     cancel_reason = models.CharField(max_length=20, choices=CANCEL_REASONS, blank=True)
+    deposit_amount = models.IntegerField(default=0)
+    payment_status = models.CharField(
+        max_length=20,
+        choices=[
+            ("unpaid", "Unpaid"),
+            ("pending", "Pending"),
+            ("paid", "Paid"),
+            ("refunded", "Refunded"),
+        ],
+        default="unpaid",
+    )
+    payment_method = models.CharField(max_length=30, blank=True)
+    payment_reference = models.CharField(max_length=60, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
     # ABSTRACTION
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="reservations_created")

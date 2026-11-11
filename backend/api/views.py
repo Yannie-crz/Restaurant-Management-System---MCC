@@ -201,7 +201,7 @@ class ReservationViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ["destroy", "cancel"]:
             return [IsManagerOrAbove()]
-        if self.action in ["create", "update", "partial_update", "seat", "no_show"]:
+        if self.action in ["create", "update", "partial_update", "seat", "no_show", "pay"]:
             return [IsWaiterOrAbove()]
         return [IsAuthenticated()]
 
@@ -278,6 +278,27 @@ class ReservationViewSet(viewsets.ModelViewSet):
         reservation.cancel_reason = cancel_reason
         reservation.save()
         reservation.tables.filter(status__in=["reserved", "occupied"]).update(status="available")
+        return Response(ReservationSerializer(reservation).data)
+
+    @transaction.atomic
+    @action(detail=True, methods=["post"])
+    def pay(self, request, pk=None):
+        reservation = self.get_object()
+        amount = request.data.get("deposit_amount") or request.data.get("amount") or reservation.deposit_amount or 200
+        method = request.data.get("payment_method", "gcash")
+        ref = request.data.get("payment_reference") or f"PAY-{timezone.now().strftime('%Y%m%d%H%M%S')}"
+
+        try:
+            deposit_val = int(amount)
+        except (ValueError, TypeError):
+            deposit_val = 200
+
+        reservation.deposit_amount = deposit_val
+        reservation.payment_status = "paid"
+        reservation.payment_method = method
+        reservation.payment_reference = ref
+        reservation.paid_at = timezone.now()
+        reservation.save()
         return Response(ReservationSerializer(reservation).data)
 
     @action(detail=False, methods=["get"], permission_classes=[IsManagerOrAbove])

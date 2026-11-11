@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useApp, handleApiError, TODAY } from '../../App'
+import { useApp, useIsMobile, handleApiError, TODAY } from '../../App'
 import { api, downloadBlob } from '../../apiClient'
 import { Settings as SettingsIcon, Download } from 'lucide-react'
 
@@ -90,16 +90,20 @@ export function Settings() {
   const [closeTime, setCloseTime] = useState(state.meta.closeTime)
   const [slot, setSlot] = useState(String(state.meta.slotDuration))
   const [dirty, setDirty] = useState(false)
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+  const isMobile = useIsMobile(900)
   const [exportStart, setExportStart] = useState(TODAY)
   const [exportEnd, setExportEnd] = useState(TODAY)
   const canExport = state.auth.role === 'manager'
 
   useEffect(() => {
-    const fn = () => setIsMobile(window.innerWidth < 900)
-    window.addEventListener('resize', fn)
-    return () => window.removeEventListener('resize', fn)
-  }, [])
+    if (!dirty) {
+      setName(state.meta.restaurantName || '')
+      setCurrency(state.meta.currency || '₱')
+      setOpenTime(state.meta.openTime || '10:00')
+      setCloseTime(state.meta.closeTime || '23:00')
+      setSlot(String(state.meta.slotDuration || 90))
+    }
+  }, [state.meta, dirty])
 
   const saveMeta = async () => {
     const slotNum = parseInt(slot, 10)
@@ -144,7 +148,8 @@ export function Settings() {
       const blob = await downloadBlob(`/reservations/export_csv/?${params}`)
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = `mcc-reservations-${exportStart}-${exportEnd}.csv`
+      const prefix = (state.meta.restaurantName || 'tableos').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+      a.download = `${prefix}-reservations-${exportStart}-${exportEnd}.csv`
       a.click()
       URL.revokeObjectURL(a.href)
       dispatch({ type: 'SHOW_TOAST', payload: { message: 'CSV exported', type: 'success' } })
@@ -174,26 +179,54 @@ export function Settings() {
   return (
     <div style={{ height: '100%', overflowY: 'auto', background: '#0D0D0F' }}>
       <div style={{ maxWidth: 600, margin: '0 auto', padding: isMobile ? '16px 14px' : '24px 20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 28 }}>
-          <SettingsIcon size={20} color="#E8A045" />
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 500 }}>Settings</h2>
-          {dirty && (
-            <button
-              onClick={saveMeta}
-              style={{
-                marginLeft: 'auto', background: '#E8A045', border: 'none', borderRadius: 8,
-                padding: isMobile ? '10px 16px' : '7px 16px', cursor: 'pointer', color: '#0D0D0F',
-                fontSize: 13, fontWeight: 500, fontFamily: "'DM Sans',sans-serif",
-                minHeight: isMobile ? 44 : undefined,
-              }}
-            >
-              Save Changes
-            </button>
-          )}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 28 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <SettingsIcon size={20} color="#E8A045" />
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 500 }}>System Settings</h2>
+          </div>
+          <button
+            onClick={saveMeta}
+            disabled={!dirty}
+            style={{
+              background: dirty ? '#E8A045' : 'rgba(255,255,255,0.06)',
+              border: dirty ? 'none' : '1px solid rgba(255,255,255,0.1)',
+              borderRadius: 8,
+              padding: isMobile ? '10px 16px' : '7px 18px',
+              cursor: dirty ? 'pointer' : 'not-allowed',
+              color: dirty ? '#0D0D0F' : 'rgba(255,255,255,0.3)',
+              fontSize: 13,
+              fontWeight: 600,
+              fontFamily: "'DM Sans',sans-serif",
+              minHeight: isMobile ? 44 : undefined,
+              transition: 'all 0.15s ease',
+            }}
+          >
+            {dirty ? 'Save Changes' : 'Saved'}
+          </button>
         </div>
 
-        <Section title="Restaurant Info">
-          {field('Name', name, setName)}
+        <Section title="System Branding & Information">
+          <Field label="System / Restaurant Name" isMobile={isMobile}>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => { setName(e.target.value); setDirty(true) }}
+              placeholder="e.g. TableOS"
+              style={{
+                background: '#0D0D0F',
+                border: '1px solid rgba(255,255,255,0.1)',
+                borderRadius: 6,
+                padding: isMobile ? '10px 12px' : '6px 12px',
+                color: '#F0F0F0',
+                fontSize: 13,
+                fontFamily: "'DM Sans',sans-serif",
+                width: isMobile ? '100%' : 220,
+                textAlign: isMobile ? 'left' : 'right',
+                boxSizing: 'border-box',
+                minHeight: isMobile ? 44 : undefined,
+              }}
+            />
+          </Field>
           {field('Currency Symbol', currency, setCurrency)}
         </Section>
 

@@ -36,4 +36,8 @@ class IsManagerOrAbove(BasePermission):
 
 class IsAdmin(BasePermission):
     def has_permission(self, request, view):
-        return user_role_level(request.user) == 2
+        if not request.user or not request.user.is_authenticated:
+            return False
+        if request.user.is_superuser or request.user.is_staff:
+            return True
+        return user_role_level(request.user) >= 2

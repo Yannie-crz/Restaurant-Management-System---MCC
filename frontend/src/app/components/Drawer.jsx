@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useApp, TODAY, toMinutes, computeEndTime, hasConflict, handleApiError, apiMappers } from '../../App'
+import { useApp, useIsMobile, TODAY, toMinutes, computeEndTime, hasConflict, handleApiError, apiMappers } from '../../App'
 import { api } from '../../apiClient'
-import { X, AlertTriangle, Send, Save, Plus, Minus, Trash2 } from 'lucide-react'
+import { X, AlertTriangle, Send, Save, Plus, Minus, Trash2, CreditCard, ShieldCheck } from 'lucide-react'
 
 const ALLERGIES = ['Nuts', 'Dairy', 'Shellfish', 'Gluten', 'Vegan-only', 'Other']
 const ADDONS = ['Birthday setup', 'Decoration', 'Cake', 'Streamers']
@@ -58,6 +58,10 @@ function ReservationDrawer() {
   const [allergies, setAllergies] = useState(editingRes?.allergies ?? [])
   const [addOns, setAddOns] = useState(editingRes?.addOns ?? [])
   const [selectedTables, setSelectedTables] = useState(editingRes?.tableIds ?? (preTableId ? [preTableId] : []))
+  const [depositAmount, setDepositAmount] = useState(editingRes?.depositAmount ? editingRes.depositAmount : 250)
+  const [paymentStatus, setPaymentStatus] = useState(editingRes?.paymentStatus ?? 'unpaid')
+  const [paymentMethod, setPaymentMethod] = useState(editingRes?.paymentMethod || 'gcash')
+  const [paymentReference, setPaymentReference] = useState(editingRes?.paymentReference || '')
   const [errors, setErrors] = useState({})
 
   const endTime = computeEndTime(startTime, duration)
@@ -109,6 +113,10 @@ function ReservationDrawer() {
       allergies,
       add_ons: addOns,
       cancel_reason: editingRes?.cancelReason ?? '',
+      deposit_amount: depositAmount,
+      payment_status: paymentStatus,
+      payment_method: paymentStatus === 'paid' ? paymentMethod : '',
+      payment_reference: paymentStatus === 'paid' ? (paymentReference || `PAY-${Date.now().toString().slice(-6)}`) : '',
     }
 
     try {
@@ -268,6 +276,128 @@ function ReservationDrawer() {
           {label('Special Requests')}
           <textarea value={specialRequests} onChange={(e) => setSpecialRequests(e.target.value)} placeholder="Any special requirements..." maxLength={300} rows={3} style={{ width: '100%', background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 7, padding: '8px 10px', color: '#F0F0F0', fontSize: 13, fontFamily: "'DM Sans',sans-serif", resize: 'vertical', outline: 'none', boxSizing: 'border-box' }} />
         </div>
+
+        {/* Online Reservation Deposit Payment */}
+        <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '12px 14px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <CreditCard size={15} color="#E8A045" />
+              <span style={{ fontSize: 13, fontWeight: 500, color: '#F0F0F0' }}>Online Reservation Deposit</span>
+            </div>
+            {paymentStatus === 'paid' && (
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'rgba(46,204,113,0.15)', color: '#2ECC71', fontSize: 11, padding: '2px 8px', borderRadius: 12, fontWeight: 500 }}>
+                <ShieldCheck size={12} /> Paid
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+            {[150, 250, 500].map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => setDepositAmount(amt)}
+                style={{
+                  flex: 1,
+                  padding: '6px 8px',
+                  borderRadius: 6,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  background: depositAmount === amt ? 'rgba(232,160,69,0.2)' : 'rgba(255,255,255,0.04)',
+                  border: `1px solid ${depositAmount === amt ? '#E8A045' : 'rgba(255,255,255,0.1)'}`,
+                  color: depositAmount === amt ? '#E8A045' : 'rgba(255,255,255,0.6)',
+                  fontFamily: "'JetBrains Mono',monospace",
+                }}
+              >
+                ₱{amt}
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 10 }}>
+            <button
+              type="button"
+              onClick={() => setPaymentStatus('paid')}
+              style={{
+                padding: '8px 10px',
+                borderRadius: 7,
+                fontSize: 12,
+                cursor: 'pointer',
+                background: paymentStatus === 'paid' ? 'rgba(46,204,113,0.15)' : 'rgba(255,255,255,0.03)',
+                border: `1px solid ${paymentStatus === 'paid' ? '#2ECC71' : 'rgba(255,255,255,0.1)'}`,
+                color: paymentStatus === 'paid' ? '#2ECC71' : 'rgba(255,255,255,0.5)',
+                fontWeight: 500,
+                textAlign: 'center',
+              }}
+            >
+              Pay Now Online
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentStatus('unpaid')}
+              style={{
+                padding: '8px 10px',
+                borderRadius: 7,
+                fontSize: 12,
+                cursor: 'pointer',
+                background: paymentStatus === 'unpaid' ? 'rgba(232,160,69,0.15)' : 'rgba(255,255,255,0.03)',
+                border: `1px solid ${paymentStatus === 'unpaid' ? '#E8A045' : 'rgba(255,255,255,0.1)'}`,
+                color: paymentStatus === 'unpaid' ? '#E8A045' : 'rgba(255,255,255,0.5)',
+                fontWeight: 500,
+                textAlign: 'center',
+              }}
+            >
+              Hold Slot (Pay on Wait)
+            </button>
+          </div>
+
+          {paymentStatus === 'paid' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              <div>
+                {label('Payment Gateway / Method')}
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {['gcash', 'maya', 'card'].map((method) => (
+                    <button
+                      key={method}
+                      type="button"
+                      onClick={() => setPaymentMethod(method)}
+                      style={{
+                        flex: 1,
+                        padding: '6px 8px',
+                        borderRadius: 6,
+                        fontSize: 11,
+                        cursor: 'pointer',
+                        textTransform: 'uppercase',
+                        fontWeight: 500,
+                        background: paymentMethod === method ? 'rgba(232,160,69,0.2)' : 'rgba(255,255,255,0.04)',
+                        border: `1px solid ${paymentMethod === method ? '#E8A045' : 'rgba(255,255,255,0.1)'}`,
+                        color: paymentMethod === method ? '#E8A045' : 'rgba(255,255,255,0.6)',
+                      }}
+                    >
+                      {method}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                {label('Reference / Account No.')}
+                <input
+                  value={paymentReference}
+                  onChange={(e) => setPaymentReference(e.target.value)}
+                  placeholder={paymentMethod === 'card' ? 'Last 4 digits or ref #' : 'Mobile # (e.g. 0917-XXX-XXXX)'}
+                  style={{ width: '100%', background: '#0D0D0F', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 7, padding: '7px 10px', color: '#F0F0F0', fontSize: 12, fontFamily: "'JetBrains Mono',monospace", outline: 'none', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+          )}
+
+          {paymentStatus === 'unpaid' && (
+            <p style={{ margin: '4px 0 0', fontSize: 11, color: 'rgba(255,255,255,0.35)', lineHeight: 1.4 }}>
+              Reservation slot will start in waiting/pending hold until the ₱{depositAmount} deposit is confirmed online.
+            </p>
+          )}
+        </div>
       </div>
 
       <div style={{ padding: '14px 20px', borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex', gap: 10, justifyContent: 'flex-end', flexShrink: 0 }}>
@@ -419,7 +549,7 @@ function OrderPanel() {
       {allergenConflict.length > 0 && (
         <div style={{ background: 'rgba(231,76,60,0.12)', borderBottom: '1px solid #E74C3C30', padding: '8px 14px', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
           <AlertTriangle size={14} color="#E74C3C" />
-          <p style={{ margin: 0, fontSize: 12, color: '#E74C3C' }}>⚠ Allergen conflict: Guest has {reservation?.allergies.join(', ')} — review items: {allergenConflict.join(', ')}</p>
+          <p style={{ margin: 0, fontSize: 12, color: '#E74C3C' }}>Allergen conflict: Guest has {reservation?.allergies.join(', ')} — review items: {allergenConflict.join(', ')}</p>
         </div>
       )}
 
@@ -492,19 +622,64 @@ function OrderPanel() {
 export function Drawer() {
   const { state, dispatch } = useApp()
   const open = !!state.ui.drawerOpen
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 900)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+  const isMobile = useIsMobile(900)
 
   return (
     <>
-      {open && <div onClick={() => dispatch({ type: 'CLOSE_DRAWER' })} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 200, backdropFilter: 'blur(2px)' }} />}
-      <div style={{ position: 'fixed', top: isMobile ? '100%' : 56, right: 0, bottom: 0, left: isMobile ? 0 : 'auto', width: isMobile ? '100%' : 420, height: isMobile ? open ? '90vh' : 0 : 'auto', zIndex: 201, background: '#161618', borderLeft: isMobile ? 'none' : '1px solid rgba(255,255,255,0.07)', borderTop: isMobile ? '1px solid rgba(255,255,255,0.07)' : 'none', transform: isMobile ? (open ? 'translateY(-100%)' : 'translateY(0)') : (open ? 'translateX(0)' : 'translateX(100%)'), transition: 'transform 0.2s ease-out', display: 'flex', flexDirection: 'column', boxShadow: open ? (isMobile ? '0 -20px 60px rgba(0,0,0,0.4)' : '-20px 0 60px rgba(0,0,0,0.4)') : 'none', borderRadius: isMobile ? '20px 20px 0 0' : 'none', overflow: 'hidden' }}>
-        <button onClick={() => dispatch({ type: 'CLOSE_DRAWER' })} style={{ position: 'absolute', top: 14, right: 14, background: 'rgba(255,255,255,0.06)', border: 'none', borderRadius: 6, width: 28, height: 28, cursor: 'pointer', color: 'rgba(255,255,255,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1 }}><X size={14} /></button>
+      {open && (
+        <div
+          onClick={() => dispatch({ type: 'CLOSE_DRAWER' })}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 200, backdropFilter: 'blur(3px)' }}
+        />
+      )}
+      <div
+        style={{
+          position: 'fixed',
+          top: isMobile ? '100%' : 56,
+          right: 0,
+          bottom: 0,
+          left: isMobile ? 0 : 'auto',
+          width: isMobile ? '100%' : 420,
+          height: isMobile ? (open ? '88dvh' : 0) : 'auto',
+          maxHeight: isMobile ? '88dvh' : '100%',
+          zIndex: 201,
+          background: '#161618',
+          borderLeft: isMobile ? 'none' : '1px solid rgba(255,255,255,0.07)',
+          borderTop: isMobile ? '1px solid rgba(255,255,255,0.12)' : 'none',
+          transform: isMobile ? (open ? 'translateY(-100%)' : 'translateY(0)') : (open ? 'translateX(0)' : 'translateX(100%)'),
+          transition: 'transform 0.25s cubic-bezier(0.16, 1, 0.3, 1)',
+          display: 'flex',
+          flexDirection: 'column',
+          boxShadow: open ? (isMobile ? '0 -20px 60px rgba(0,0,0,0.6)' : '-20px 0 60px rgba(0,0,0,0.5)') : 'none',
+          borderRadius: isMobile ? '20px 20px 0 0' : 'none',
+          overflow: 'hidden',
+          paddingBottom: isMobile ? 'env(safe-area-inset-bottom, 12px)' : 0,
+        }}
+      >
+        {isMobile && (
+          <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.25)', margin: '10px auto 2px', flexShrink: 0 }} />
+        )}
+        <button
+          onClick={() => dispatch({ type: 'CLOSE_DRAWER' })}
+          style={{
+            position: 'absolute',
+            top: isMobile ? 12 : 14,
+            right: 14,
+            background: 'rgba(255,255,255,0.06)',
+            border: 'none',
+            borderRadius: 8,
+            width: 32,
+            height: 32,
+            cursor: 'pointer',
+            color: 'rgba(255,255,255,0.5)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1,
+          }}
+        >
+          <X size={16} />
+        </button>
         {open && state.ui.drawerOpen === 'reservation' && <ReservationDrawer />}
         {open && state.ui.drawerOpen === 'order' && <OrderPanel />}
       </div>

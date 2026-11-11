@@ -106,11 +106,12 @@ export function InfoModal() {
 function Btn({ children, onClick, variant }) {
   return (
     <button onClick={onClick} style={{
-      padding: '8px 18px', borderRadius: 8, cursor: 'pointer', fontSize: 14, fontWeight: 500, fontFamily: "'DM Sans', sans-serif",
+      padding: '10px 18px', minHeight: 44, borderRadius: 8, cursor: 'pointer', fontSize: 14, fontWeight: 500, fontFamily: "'DM Sans', sans-serif",
       border: variant === 'ghost' ? '1px solid rgba(255,255,255,0.1)' : 'none',
       background: variant === 'ghost' ? 'transparent' : '#E8A045',
       color: variant === 'ghost' ? 'rgba(255,255,255,0.7)' : '#0D0D0F',
       transition: 'all 0.15s ease-out',
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
     }}>
       {children}
     </button>

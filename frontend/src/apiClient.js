@@ -1,15 +1,20 @@
 import { mockRequest, mockDownloadBlob } from './mockApiClient'
 
 const MOCK = import.meta.env.VITE_API_MOCK === 'true'
-const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api'
+const RAW_BASE = import.meta.env.VITE_API_URL || '/api'
+const BASE = RAW_BASE.replace(/\/+$/, '')
+const AT_KEY = '_rms_at'
 const RT_KEY = '_rms_rt'
+const ROLE_KEY = '_rms_role'
 
-let _accessToken = null
-let _refreshToken = sessionStorage.getItem(RT_KEY)
+let _accessToken = typeof window !== 'undefined' ? sessionStorage.getItem(AT_KEY) : null
+let _refreshToken = typeof window !== 'undefined' ? sessionStorage.getItem(RT_KEY) : null
 let _refreshPromise = null
 
 export function setAccessToken(token) {
   _accessToken = token
+  if (token) sessionStorage.setItem(AT_KEY, token)
+  else sessionStorage.removeItem(AT_KEY)
 }
 
 export function setRefreshToken(token) {
@@ -47,7 +52,8 @@ async function doRefresh() {
 async function request(method, path, body = null, _retry = false) {
   if (MOCK) return mockRequest(method, path, body)
   try {
-    const res = await fetch(`${BASE}${path}`, {
+    const url = `${BASE}${path.startsWith('/') ? path : '/' + path}`
+    const res = await fetch(url, {
       method,
       headers: authHeaders(),
       credentials: 'include',
@@ -99,9 +105,10 @@ export async function downloadBlob(path) {
         _refreshPromise = doRefresh().finally(() => { _refreshPromise = null })
       }
       await _refreshPromise
-    } catch {}
+    } catch { }
   }
-  const res = await fetch(`${BASE}${path}`, {
+  const url = `${BASE}${path.startsWith('/') ? path : '/' + path}`
+  const res = await fetch(url, {
     method: 'GET',
     headers: { ...(_accessToken ? { Authorization: `Bearer ${_accessToken}` } : {}) },
     credentials: 'include',
@@ -113,7 +120,7 @@ export async function downloadBlob(path) {
       }
       await _refreshPromise
       return downloadBlob(path)
-    } catch {}
+    } catch { }
   }
   if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
   return res.blob()
@@ -122,15 +129,21 @@ export async function downloadBlob(path) {
 export async function logout(refreshTokenStr) {
   try {
     await api.post('/auth/logout/', { refresh: refreshTokenStr })
-  } catch {}
+  } catch { }
   setAccessToken(null)
   setRefreshToken(null)
+  if (typeof window !== 'undefined') {
+    sessionStorage.removeItem(ROLE_KEY)
+  }
 }
 
 export async function login(pin) {
   const data = await api.post('/auth/login/', { pin })
   setAccessToken(data.access)
   setRefreshToken(data.refresh)
+  if (data.user?.role && typeof window !== 'undefined') {
+    sessionStorage.setItem(ROLE_KEY, data.user.role)
+  }
   return data
 }
 

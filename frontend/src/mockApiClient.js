@@ -8,16 +8,62 @@ function nextId() {
   return next
 }
 
+const DEFAULT_ZONES = [
+  { id: 1, label: 'Indoor', color: '#1D3A5F', x: 80, y: 80, width: 400, height: 380 },
+  { id: 2, label: 'Outdoor (Terrace)', color: '#1D3A2A', x: 460, y: 80, width: 180, height: 200 },
+  { id: 3, label: 'Cottage Area', color: '#3A2A1D', x: 460, y: 300, width: 200, height: 220 },
+]
+
+const DEFAULT_TABLES = [
+  { id: 1, label: 'T1', type: 'round4', x: 120, y: 100, rotation: 0, capacity: 4, status: 'available', zone_id: 1, notes: '' },
+  { id: 2, label: 'T2', type: 'round4', x: 240, y: 100, rotation: 0, capacity: 4, status: 'available', zone_id: 1, notes: '' },
+  { id: 3, label: 'T3', type: 'rect4', x: 380, y: 100, rotation: 0, capacity: 4, status: 'available', zone_id: 1, notes: '' },
+  { id: 4, label: 'T4', type: 'rect4', x: 120, y: 240, rotation: 0, capacity: 4, status: 'available', zone_id: 1, notes: '' },
+  { id: 5, label: 'T5', type: 'rect8', x: 280, y: 220, rotation: 0, capacity: 8, status: 'available', zone_id: 1, notes: '' },
+  { id: 6, label: 'T6', type: 'banquet12', x: 100, y: 380, rotation: 0, capacity: 12, status: 'available', zone_id: 1, notes: '' },
+  { id: 7, label: 'T7', type: 'round2', x: 480, y: 200, rotation: 0, capacity: 2, status: 'available', zone_id: 2, notes: '' },
+  { id: 8, label: 'T8', type: 'cottage', x: 500, y: 340, rotation: 0, capacity: 8, status: 'available', zone_id: 3, notes: '' },
+]
+
+const DEFAULT_CATEGORIES = [
+  { id: 1, name: 'Starters', icon: '', visible: true, order: 0 },
+  { id: 2, name: 'Mains', icon: '', visible: true, order: 1 },
+  { id: 3, name: 'Seafood', icon: '', visible: true, order: 2 },
+  { id: 4, name: 'Desserts', icon: '', visible: true, order: 3 },
+  { id: 5, name: 'Drinks', icon: '', visible: true, order: 4 },
+]
+
+const DEFAULT_MENU = [
+  { id: 1, category: 1, name: 'Lumpia Shanghai', description: 'Crispy spring rolls with pork and vegetables', price: 18000, tags: [], available: true, image_url: '' },
+  { id: 2, category: 1, name: 'Kare-kare Bites', description: 'Crispy pork belly bites with peanut glaze', price: 22000, tags: ['nuts'], available: true, image_url: '' },
+  { id: 3, category: 1, name: 'Sinigang Soup', description: 'Tamarind sour broth cup', price: 16000, tags: [], available: true, image_url: '' },
+  { id: 4, category: 2, name: 'Crispy Pata', description: 'Deep-fried pork knuckles with dipping sauces', price: 68000, tags: [], available: true, image_url: '' },
+  { id: 5, category: 2, name: 'Lechon Kawali', description: 'Pan-roasted crispy pork belly slices', price: 45000, tags: [], available: true, image_url: '' },
+  { id: 6, category: 2, name: 'Sinigang na Baboy', description: 'Pork belly in sour tamarind broth with vegetables', price: 38000, tags: [], available: true, image_url: '' },
+  { id: 7, category: 2, name: 'Kare-kare', description: 'Rich oxtail stew in rich peanut sauce', price: 52000, tags: ['nuts'], available: true, image_url: '' },
+  { id: 8, category: 2, name: 'Chicken Adobo', description: 'Braised chicken in soy-vinegar garlic sauce', price: 32000, tags: [], available: true, image_url: '' },
+  { id: 9, category: 3, name: 'Grilled Tanigue', description: 'Seared kingfish steak with calamansi butter', price: 48000, tags: ['shellfish'], available: true, image_url: '' },
+  { id: 10, category: 3, name: 'Sugpo sa Gata', description: 'Jumbo tiger prawns in spiced coconut cream', price: 58000, tags: ['shellfish', 'dairy'], available: true, image_url: '' },
+  { id: 11, category: 3, name: 'Pinangat', description: 'Taro leaves filled with seafood in coconut milk', price: 36000, tags: ['shellfish'], available: true, image_url: '' },
+  { id: 12, category: 4, name: 'Halo-halo Special', description: 'Shaved ice dessert with ube, leche flan & jellies', price: 18000, tags: ['dairy'], available: true, image_url: '' },
+  { id: 13, category: 4, name: 'Leche Flan', description: 'Traditional rich caramel egg custard', price: 12000, tags: ['dairy'], available: true, image_url: '' },
+  { id: 14, category: 4, name: 'Buko Pandan', description: 'Young coconut strips with pandan jelly in sweet cream', price: 14000, tags: ['dairy'], available: true, image_url: '' },
+  { id: 15, category: 5, name: 'San Miguel Beer', description: 'Chilled local craft lager', price: 8500, tags: [], available: true, image_url: '' },
+  { id: 16, category: 5, name: 'Calamansi Juice', description: 'Freshly squeezed Philippine lime juice', price: 6500, tags: [], available: true, image_url: '' },
+  { id: 17, category: 5, name: 'Iced Tea House Blend', description: 'Brewed black tea with citrus honey', price: 5500, tags: [], available: true, image_url: '' },
+  { id: 18, category: 5, name: 'Bottled Mineral Water', description: 'Purified water 500ml', price: 4500, tags: [], available: true, image_url: '' },
+]
+
 const DEFAULT_DB = {
-  tables: [],
-  zones: [],
+  tables: DEFAULT_TABLES,
+  zones: DEFAULT_ZONES,
   reservations: [],
-  menu: [],
-  categories: [],
+  menu: DEFAULT_MENU,
+  categories: DEFAULT_CATEGORIES,
   orders: [],
   meta: [{
     id: 1,
-    restaurant_name: 'MCC Restaurant',
+    restaurant_name: 'TableOS Bistro',
     currency: '₱',
     open_time: '10:00:00',
     close_time: '23:00:00',
@@ -29,9 +75,14 @@ const DEFAULT_DB = {
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY)
-    if (raw) return { ...DEFAULT_DB, ...JSON.parse(raw) }
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (parsed.tables && parsed.tables.length > 0) {
+        return { ...DEFAULT_DB, ...parsed }
+      }
+    }
   } catch {}
-  return { ...DEFAULT_DB, meta: [{ ...DEFAULT_DB.meta[0] }] }
+  return JSON.parse(JSON.stringify(DEFAULT_DB))
 }
 
 function persist(db) {
@@ -58,9 +109,15 @@ export async function mockRequest(method, path, body) {
   if (method === 'POST' && bp === '/auth/login/') {
     const pin = String(body?.pin ?? '')
     if (!/^\d{4,6}$/.test(pin)) throw apiErr(401, 'Invalid PIN')
-    // PIN 1234 → manager, PIN 5678 → waiter, anything else → manager
-    const role = pin === '5678' ? 'waiter' : 'manager'
-    return { access: 'mock-access-token', refresh: 'mock-refresh-token', user: { id: 1, role } }
+    const mockUsers = {
+      '1234': { id: 1, username: 'admin', role: 'manager' },
+      '5678': { id: 2, username: 'manager', role: 'manager' },
+      '0000': { id: 3, username: 'waiter', role: 'waiter' },
+      '9999': { id: 4, username: 'kitchen', role: 'waiter' },
+    }
+    const user = mockUsers[pin]
+    if (!user) throw apiErr(401, 'Invalid PIN')
+    return { access: 'mock-access-token', refresh: 'mock-refresh-token', user }
   }
   if (method === 'POST' && bp === '/auth/logout/') return null
   if (method === 'POST' && bp === '/auth/token/refresh/') {

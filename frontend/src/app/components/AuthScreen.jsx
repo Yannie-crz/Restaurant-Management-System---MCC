@@ -94,9 +94,9 @@ export function AuthScreen() {
       <div style={{ textAlign: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'center', marginBottom: 8 }}>
           <UtensilsCrossed size={32} color={ACCENT} />
-          <span style={{ fontSize: 32, fontWeight: 500, letterSpacing: '-0.5px', color: '#F0F0F0' }}>MCC</span>
+          <span style={{ fontSize: 32, fontWeight: 500, letterSpacing: '-0.5px', color: '#F0F0F0' }}>TableOS</span>
         </div>
-        <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: 14, fontWeight: 300 }}>Menu & Table Management</p>
+        <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: 14, fontWeight: 300 }}>Restaurant Management & POS System</p>
       </div>
 
       <div style={{ textAlign: 'center', animation: 'fadeIn 0.2s ease-out' }}>

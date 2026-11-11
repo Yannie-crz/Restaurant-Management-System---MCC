@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useApp, handleApiError, apiMappers } from '../../App'
+import { useApp, useIsMobile, handleApiError, apiMappers } from '../../App'
 import { api } from '../../apiClient'
 import { ChefHat, AlertTriangle, Clock } from 'lucide-react'
 
@@ -111,7 +111,7 @@ function OrderCard({ order, onAdvance, onClose, isMobile }) {
           onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.7' }}
           onMouseLeave={(e) => { e.currentTarget.style.opacity = '1' }}
         >
-          Close Order ✓
+          Close Order
         </button>
       )}
     </div>
@@ -121,16 +121,10 @@ function OrderCard({ order, onAdvance, onClose, isMobile }) {
 export function Kitchen() {
   const { state, dispatch } = useApp()
   const { mapOrderFromApi } = apiMappers
-  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 900)
+  const isMobile = useIsMobile(900)
   const [activeTab, setActiveTab] = useState('sent')
   const ordersRef = useRef(state.orders)
   const tablesRef = useRef(state.layout.tables)
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 900)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
 
   useEffect(() => { ordersRef.current = state.orders }, [state.orders])
   useEffect(() => { tablesRef.current = state.layout.tables }, [state.layout.tables])
@@ -146,7 +140,7 @@ export function Kitchen() {
         mapped.forEach((o) => {
           if (o.status === 'ready' && prevStatus.get(o.id) !== 'ready') {
             const table = tablesRef.current.find((t) => t.id === o.tableId)
-            dispatch({ type: 'SHOW_TOAST', payload: { message: `🔔 ${table?.label ?? 'Table'} order is ready`, type: 'success' } })
+            dispatch({ type: 'SHOW_TOAST', payload: { message: `${table?.label ?? 'Table'} order is ready`, type: 'success' } })
           }
         })
         const preserved = ordersRef.current.filter((o) => !['sent', 'preparing', 'ready'].includes(o.status))
@@ -165,7 +159,7 @@ export function Kitchen() {
       const updated = await api.post(`/orders/${order.id}/advance_status/`, {})
       dispatch({ type: 'UPDATE_ORDER', payload: mapOrderFromApi(updated) })
       if (order.status === 'preparing') {
-        dispatch({ type: 'SHOW_TOAST', payload: { message: `🔔 ${table?.label ?? 'Table'} order is ready`, type: 'success' } })
+        dispatch({ type: 'SHOW_TOAST', payload: { message: `${table?.label ?? 'Table'} order is ready`, type: 'success' } })
       }
     } catch (err) {
       handleApiError(dispatch, err)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useApp } from '../../App'
+import { useApp, useIsMobile } from '../../App'
 import { X, CheckCircle, AlertCircle, AlertTriangle, Info } from 'lucide-react'
 
 const TOAST_STYLES = {
@@ -31,13 +31,13 @@ function ToastItem({ toast }) {
   return (
     <div style={{
       background: '#1A1A1C', border: `1px solid ${style.border}`, borderRadius: 10,
-      padding: '12px 14px', minWidth: 280, maxWidth: 360, position: 'relative', overflow: 'hidden',
+      padding: '12px 14px', minWidth: 260, maxWidth: 420, width: '100%', position: 'relative', overflow: 'hidden',
       animation: 'slideInRight 0.2s ease-out', boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-      backdropFilter: 'blur(8px)',
+      backdropFilter: 'blur(8px)', boxSizing: 'border-box',
     }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ flexShrink: 0, marginTop: 1 }}>{style.icon}</div>
-        <p style={{ flex: 1, fontSize: 14, fontWeight: 300, color: '#F0F0F0', lineHeight: 1.4, margin: 0 }}>{toast.message}</p>
+        <p style={{ flex: 1, fontSize: 13, fontWeight: 300, color: '#F0F0F0', lineHeight: 1.4, margin: 0 }}>{toast.message}</p>
         {toast.action && (
           <button
             onClick={() => {
@@ -73,11 +73,27 @@ function ToastItem({ toast }) {
 
 export function ToastStack() {
   const { state } = useApp()
+  const isMobile = useIsMobile(600)
   return (
-    <div style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 1000, display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {state.ui.toasts.map(t => <ToastItem key={t.id} toast={t} />)}
+    <div style={{
+      position: 'fixed',
+      bottom: isMobile ? 'max(16px, env(safe-area-inset-bottom))' : 20,
+      right: isMobile ? 12 : 20,
+      left: isMobile ? 12 : 'auto',
+      zIndex: 1000,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 8,
+      pointerEvents: 'none',
+      alignItems: isMobile ? 'center' : 'flex-end',
+    }}>
+      {state.ui.toasts.map(t => (
+        <div key={t.id} style={{ pointerEvents: 'auto', width: isMobile ? '100%' : 'auto' }}>
+          <ToastItem toast={t} />
+        </div>
+      ))}
       <style>{`
-        @keyframes slideInRight { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
       `}</style>
     </div>
   )

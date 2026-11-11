@@ -95,9 +95,14 @@ class ReservationSerializer(serializers.ModelSerializer):
             "allergies",
             "add_ons",
             "cancel_reason",
+            "deposit_amount",
+            "payment_status",
+            "payment_method",
+            "payment_reference",
+            "paid_at",
             "created_at",
         ]
-        read_only_fields = ["created_at"]
+        read_only_fields = ["created_at", "paid_at"]
 
     def validate_party_size(self, value):
         if value < 1 or value > 999:

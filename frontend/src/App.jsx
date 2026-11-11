@@ -1,4 +1,4 @@
-import { useReducer, useContext, useEffect, createContext } from 'react'
+import { useReducer, useContext, useEffect, useState, createContext } from 'react'
 import { api, setAccessToken } from './apiClient'
 
 import { AuthScreen } from './app/components/AuthScreen'
@@ -13,7 +13,13 @@ import { ToastStack } from './app/components/Toast'
 import { ConfirmModal, InfoModal } from './app/components/Modal'
 
 export const nanoid = (n = 8) => Math.random().toString(36).slice(2, 2 + n)
-export const TODAY = new Date().toISOString().split('T')[0]
+export const getLocalDateStr = (d = new Date()) => {
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+export const TODAY = getLocalDateStr()
 export const toMinutes = (t) => {
   const [h, m] = t.split(':').map(Number)
   return h * 60 + m
@@ -106,17 +112,19 @@ export const handleApiError = (dispatch, error, options = {}) => {
   dispatch({ type: 'SHOW_TOAST', payload: { message: detail, type: 'error' } })
 }
 
+const savedRole = typeof window !== 'undefined' ? sessionStorage.getItem('_rms_role') : null
+
 const initialState = {
   meta: {
     id: null,
-    restaurantName: '',
+    restaurantName: 'TableOS',
     currency: '₱',
     openTime: '10:00',
     closeTime: '23:00',
     slotDuration: 90,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   },
-  auth: { role: null, sessionStart: null },
+  auth: { role: savedRole, sessionStart: savedRole ? new Date().toISOString() : null },
   layout: { tables: [], zones: [], history: [], historyIndex: 0, savedAt: null },
   reservations: [],
   menu: { categories: [], items: [] },
@@ -174,6 +182,11 @@ const mapReservationFromApi = (r) => ({
   allergies: r.allergies ?? [],
   addOns: r.add_ons ?? [],
   cancelReason: r.cancel_reason ?? '',
+  depositAmount: r.deposit_amount ?? 0,
+  paymentStatus: r.payment_status ?? 'unpaid',
+  paymentMethod: r.payment_method ?? '',
+  paymentReference: r.payment_reference ?? '',
+  paidAt: r.paid_at ?? null,
   createdAt: r.created_at ?? new Date().toISOString(),
   createdBy: r.created_by ?? null,
 })
@@ -366,7 +379,7 @@ function reducer(state, action) {
         ...state,
         orders: state.orders.map((o) =>
           tableIds.includes(o.tableId) &&
-          (o.status === 'open' || o.status === 'sent' || o.status === 'preparing' || o.status === 'ready')
+            (o.status === 'open' || o.status === 'sent' || o.status === 'preparing' || o.status === 'ready')
             ? { ...o, status: 'closed', servedAt: new Date().toISOString() }
             : o,
         ),
@@ -495,6 +508,21 @@ const pushHistory = (layout) => {
   return { ...layout, history: hist, historyIndex: hist.length - 1 }
 }
 
+export function useIsMobile(breakpoint = 900) {
+  const [isMobile, setIsMobile] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < breakpoint : false))
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const update = () => setIsMobile(window.innerWidth < breakpoint)
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+    }
+  }, [breakpoint])
+  return isMobile
+}
+
 export const AppContext = createContext(null)
 export const useApp = () => {
   const ctx = useContext(AppContext)
@@ -504,6 +532,7 @@ export const useApp = () => {
 
 export default function App() {
   const [state, dispatch] = useReducer(reducer, initialState)
+  const isMobile = useIsMobile(900)
 
   useEffect(() => {
     if (!state.auth.role) return
@@ -531,14 +560,14 @@ export default function App() {
             orders: orders.map(mapOrderFromApi),
             meta: meta[0]
               ? {
-                  id: meta[0].id,
-                  restaurantName: meta[0].restaurant_name,
-                  currency: meta[0].currency,
-                  openTime: trimTime(meta[0].open_time),
-                  closeTime: trimTime(meta[0].close_time),
-                  slotDuration: meta[0].slot_duration,
-                  timezone: meta[0].timezone,
-                }
+                id: meta[0].id,
+                restaurantName: meta[0].restaurant_name,
+                currency: meta[0].currency,
+                openTime: trimTime(meta[0].open_time),
+                closeTime: trimTime(meta[0].close_time),
+                slotDuration: meta[0].slot_duration,
+                timezone: meta[0].timezone,
+              }
               : state.meta,
           },
         })
@@ -587,7 +616,7 @@ export default function App() {
         ) : (
           <>
             <TopNav />
-            <div style={{ paddingTop: typeof window !== 'undefined' && window.innerWidth < 900 ? 64 : 56, height: 'calc(100vh - 64px)' }}>
+            <div style={{ paddingTop: isMobile ? 60 : 56, height: isMobile ? 'calc(100dvh - 60px)' : 'calc(100dvh - 56px)', overflow: 'hidden', boxSizing: 'border-box' }}>
               {state.ui.activeModule === 'floor' && <FloorPlan />}
               {state.ui.activeModule === 'reservations' && <Reservations />}
               {state.ui.activeModule === 'menu' && <MenuModule />}
